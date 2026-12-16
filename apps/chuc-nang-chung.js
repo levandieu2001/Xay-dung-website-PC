@@ -391,3 +391,187 @@ function changeQty(inputId, delta, min, max) {
     setup();
   }
 })();
+
+// Account dropdown (Đăng nhập / Đăng ký)
+(function () {
+  function initAccountDropdown() {
+    var wrap = document.getElementById("accountMenuWrap");
+    var btn = document.getElementById("accountToggleBtn");
+    if (!wrap || !btn) return;
+
+    btn.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var isOpen = wrap.classList.toggle("open");
+      btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    });
+
+    document.addEventListener("click", function (e) {
+      if (!wrap.contains(e.target)) {
+        wrap.classList.remove("open");
+        btn.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") {
+        wrap.classList.remove("open");
+        btn.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initAccountDropdown);
+  } else {
+    initAccountDropdown();
+  }
+})();
+
+// So sánh 2 sản phẩm (Sticky Compare Bar + localStorage)
+(function () {
+  var STORAGE_KEY = "pcm_compare_list";
+
+  function getList() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.slice(0, 2) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveList(list) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 2)));
+    } catch (e) {}
+  }
+
+  function esc(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function syncCompareUI() {
+    var list = getList();
+    var ids = list.map(function (x) { return String(x.id); });
+
+    // Cập nhật trạng thái nút trên từng thẻ sản phẩm
+    var btns = document.querySelectorAll(".btn-compare-card");
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      var bid = String(b.getAttribute("data-id"));
+      var span = b.querySelector("span");
+      if (ids.indexOf(bid) !== -1) {
+        b.classList.add("active");
+        if (span) span.textContent = "Đã chọn";
+      } else {
+        b.classList.remove("active");
+        if (span) span.textContent = "So sánh";
+      }
+    }
+
+    // Cập nhật thanh sticky dưới đáy
+    var bar = document.getElementById("compareBar");
+    var slots = document.getElementById("compareSlots");
+    var goBtn = document.getElementById("compareNowBtn");
+    var countEl = document.getElementById("compareCountLabel");
+    if (!bar || !slots) return;
+
+    if (list.length === 0) {
+      bar.style.display = "none";
+      return;
+    }
+
+    bar.style.display = "block";
+    var html = "";
+    for (var j = 0; j < 2; j++) {
+      if (list[j]) {
+        var it = list[j];
+        html += '<div class="compare-slot-item">'
+          + '<img src="' + esc(it.img) + '" alt="" />'
+          + '<div class="compare-slot-info">'
+          + '<div class="compare-slot-name" title="' + esc(it.name) + '">' + esc(it.name) + '</div>'
+          + '<div class="compare-slot-price">' + esc(it.price) + '</div>'
+          + '</div>'
+          + '<button type="button" class="compare-slot-remove" onclick="removeCompareItem(' + it.id + ');" title="Bỏ sản phẩm này"><i class="fa-solid fa-xmark"></i></button>'
+          + '</div>';
+      } else {
+        html += '<div class="compare-slot-empty"><i class="fa-solid fa-plus"></i> Chọn thêm 1 sản phẩm</div>';
+      }
+    }
+    slots.innerHTML = html;
+
+    if (countEl) countEl.textContent = String(list.length);
+    if (goBtn) {
+      if (list.length === 2) {
+        goBtn.removeAttribute("disabled");
+      } else {
+        goBtn.setAttribute("disabled", "disabled");
+      }
+    }
+  }
+
+  window.toggleCompareProduct = function (btn, ev) {
+    if (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+    var id = parseInt(btn.getAttribute("data-id"), 10);
+    if (!id) return;
+
+    var list = getList();
+    var idx = -1;
+    for (var i = 0; i < list.length; i++) {
+      if (parseInt(list[i].id, 10) === id) {
+        idx = i;
+        break;
+      }
+    }
+
+    if (idx !== -1) {
+      list.splice(idx, 1);
+    } else {
+      if (list.length >= 2) {
+        // Thay thế sản phẩm đầu tiên hoặc thông báo nhẹ để luôn so sánh 2 SP
+        list.shift();
+      }
+      list.push({
+        id: id,
+        name: btn.getAttribute("data-name") || "",
+        img: btn.getAttribute("data-img") || "",
+        price: btn.getAttribute("data-price") || ""
+      });
+    }
+
+    saveList(list);
+    syncCompareUI();
+  };
+
+  window.removeCompareItem = function (id) {
+    var list = getList().filter(function (x) { return parseInt(x.id, 10) !== parseInt(id, 10); });
+    saveList(list);
+    syncCompareUI();
+  };
+
+  window.clearCompareList = function () {
+    saveList([]);
+    syncCompareUI();
+  };
+
+  window.goToComparePage = function () {
+    var list = getList();
+    if (list.length < 2) return;
+    window.location.href = "SoSanh.aspx?id1=" + list[0].id + "&id2=" + list[1].id;
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", syncCompareUI);
+  } else {
+    syncCompareUI();
+  }
+})();

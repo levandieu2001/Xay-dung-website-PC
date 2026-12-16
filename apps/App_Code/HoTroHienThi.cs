@@ -16,8 +16,15 @@ namespace PCMComputer
             string buyNowUrl = "ThanhToan.aspx?buyId=" + p.ProductId;
 
             sb.Append("<div class='item-sell'>");
-            sb.AppendFormat("<div class='item-img'><a href='{0}'><img src='{1}' alt='{2}' /></a></div>",
-                            detailUrl, HttpUtility.HtmlEncode(p.ImageUrl), HttpUtility.HtmlEncode(p.ProductName));
+            sb.AppendFormat("<div class='item-img' style='position:relative;'><a href='{0}'><img src='{1}' alt='{2}' /></a>"
+                            + "<button type='button' class='btn-compare-card' onclick='toggleCompareProduct(this, event);' "
+                            + "data-id='{3}' data-name='{2}' data-img='{1}' data-price='{4}' title='Thêm vào so sánh (tối đa 2 sản phẩm)'>"
+                            + "<i class='fa-solid fa-scale-balanced'></i> <span>So sánh</span></button></div>",
+                            detailUrl,
+                            HttpUtility.HtmlEncode(p.ImageUrl),
+                            HttpUtility.HtmlEncode(p.ProductName),
+                            p.ProductId,
+                            HttpUtility.HtmlEncode(SecurityHelper.FormatCurrency(p.Price)));
 
             sb.Append("<div class='item-info'>");
             sb.AppendFormat("<div class='item-name'><a href='{0}' title='{1}'>{1}</a></div>",
@@ -174,6 +181,11 @@ namespace PCMComputer
                 string pcode = !string.IsNullOrEmpty(d.ProductCode) ? ("[" + HttpUtility.HtmlEncode(d.ProductCode) + "] ") : "";
 
                 sb.AppendFormat("<div class='order-prod-row' title='Click xem chi tiết: {0}'>", HttpUtility.HtmlAttributeEncode(raw));
+                if (!string.IsNullOrEmpty(d.ImageUrl))
+                {
+                    sb.AppendFormat("<img src='{0}' alt='' style='width:24px;height:24px;object-fit:contain;border:1px solid #e2e8f0;border-radius:4px;background:#fff;flex-shrink:0;' />",
+                                    HttpUtility.HtmlAttributeEncode(d.ImageUrl));
+                }
                 sb.AppendFormat("<span class='order-qty-pill'>{0}x</span>", d.Quantity);
                 sb.Append("<div class='order-prod-text'>");
                 sb.AppendFormat("<a href='{0}' class='order-prod-title-link' target='_blank' title='Click xem chi tiết: {1}'>{2}{3}</a>",

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <defs>
+    <linearGradient id="pcmGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E11D48" />
+      <stop offset="100%" stop-color="#CB1C21" />
+    </linearGradient>
+  </defs>
+  <!-- Nền bo tròn -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#pcmGrad)" />
+  <rect x="2" y="2" width="60" height="60" rx="14" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5" />
+
+  <!-- Khung chip tối giản -->
+  <rect x="16" y="16" width="32" height="32" rx="7" stroke="#FFFFFF" stroke-width="3" />
+  <!-- Chân kết nối chip -->
+  <path d="M25 10V16M39 10V16M25 48V54M39 48V54M10 25H16M10 39H16M48 25H54M48 39H54"
+        stroke="#FEF08A" stroke-width="2.6" stroke-linecap="round" />
+
+  <!-- Chữ P cách điệu bên trong chip -->
+  <path d="M26 40V24H34.5C37.5 24 39.5 25.8 39.5 28.5C39.5 31.2 37.5 33 34.5 33H26"
+        stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="38" cy="39" r="2.2" fill="#FEF08A" />
+</svg>

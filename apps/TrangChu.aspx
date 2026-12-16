@@ -47,16 +47,16 @@
             <div class="mid">
                 <div class="mid-top1">
                     <div class="img-all">
-                        <img src="./HinhAnh/sale.jpg" alt="" class="active">
-                        <img src="./HinhAnh/sale2.jpg" alt="">
-                        <img src="./HinhAnh/sale3.jpg" alt="">
-                        <img src="./HinhAnh/sale4.jpg" alt="">
-                        <img src="./HinhAnh/sale5.jpg" alt="">
-                        <img src="./HinhAnh/sale6.jpg" alt="">
-                        <img src="./HinhAnh/sale7.jpg" alt="">
-                        <img src="./HinhAnh/sale8.jpg" alt="">
-                        <img src="./HinhAnh/sale9.jpg" alt="">
-                        <img src="./HinhAnh/sale10.jpg" alt="">
+                        <img src="./HinhAnh/sale.jpg?v=orig" alt="" class="active">
+                        <img src="./HinhAnh/sale2.jpg?v=orig" alt="">
+                        <img src="./HinhAnh/sale3.jpg?v=orig" alt="">
+                        <img src="./HinhAnh/sale4.jpg?v=orig" alt="">
+                        <img src="./HinhAnh/sale5.jpg?v=orig" alt="">
+                        <img src="./HinhAnh/sale6.jpg?v=orig" alt="">
+                        <img src="./HinhAnh/sale7.jpg?v=orig" alt="">
+                        <img src="./HinhAnh/sale8.jpg?v=orig" alt="">
+                        <img src="./HinhAnh/sale9.jpg?v=orig" alt="">
+                        <img src="./HinhAnh/sale10.jpg?v=orig" alt="">
                     </div>
                 </div>
                 <div class="mid-top2">

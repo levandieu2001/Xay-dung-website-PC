@@ -72,10 +72,10 @@
             <div class="contact-info">
                 <h2>THÔNG TIN LIÊN HỆ</h2>
                 <div class="info-box">
-                    <p><i class="fa-solid fa-location-dot"></i> <strong>Địa chỉ cửa hàng 1:</strong> 83-85 Thái Hà, Đống Đa, Hà Nội</p>
-                    <p><i class="fa-solid fa-location-dot"></i> <strong>Địa chỉ cửa hàng 2:</strong> 83A Cửu Long, Phường 15, Quận 10, TP.HCM</p>
+                    <p><i class="fa-solid fa-location-dot"></i> <strong>Địa chỉ Showroom:</strong> Số 841, đường Trần Hưng Đạo, phường Bình Đức, tỉnh An Giang</p>
+                    <p><i class="fa-solid fa-location-dot"></i> <strong>Trung tâm Bảo hành:</strong> Số 841, đường Trần Hưng Đạo, phường Bình Đức, tỉnh An Giang</p>
                     <p><i class="fa-solid fa-phone"></i> <strong>Điện thoại tư vấn cấu hình:</strong> 036.625.8142 - 087.997.9997</p>
-                    <p><i class="fa-solid fa-envelope"></i> <strong>Thư điện tử:</strong> cskh@pcmcomputer.vn</p>
+                    <p><i class="fa-solid fa-envelope"></i> <strong>Thư điện tử:</strong> cskh@phantompc.vn</p>
                     <p><i class="fa-solid fa-clock"></i> <strong>Giờ làm việc:</strong> 8h00 - 21h00 (Hàng ngày)</p>
                 </div>
             </div>

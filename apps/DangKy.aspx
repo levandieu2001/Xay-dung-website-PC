@@ -48,7 +48,7 @@
     <div class="container">
         <div class="auth-box" style="max-width:580px;">
             <h1 class="pcm-page-title" style="display:block; text-align:center;">
-                <i class="fa-solid fa-user-plus"></i> ĐĂNG KÝ TÀI KHOẢN KHÁCH HÀNG (UC01)
+                <i class="fa-solid fa-user-plus"></i> ĐĂNG KÝ TÀI KHOẢN KHÁCH HÀNG
             </h1>
 
             <% if (!string.IsNullOrEmpty(ErrorMessage)) { %>

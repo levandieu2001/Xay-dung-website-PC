@@ -1088,6 +1088,11 @@ namespace PCMComputer
 
         public static VoucherCheckResult ValidateVoucher(string voucherCode, decimal orderSubTotal)
         {
+            return ValidateVoucher(voucherCode, orderSubTotal, null);
+        }
+
+        public static VoucherCheckResult ValidateVoucher(string voucherCode, decimal orderSubTotal, List<CartItem> cartItems)
+        {
             VoucherCheckResult res = new VoucherCheckResult();
             res.IsValid = false;
             res.DiscountAmount = 0;
@@ -1145,6 +1150,50 @@ namespace PCMComputer
                             return res;
                         }
 
+                        if (promo.DiscountType == "COMBO" || !string.IsNullOrWhiteSpace(promo.RequiredProductIds))
+                        {
+                            List<int> reqIds = new List<int>();
+                            if (!string.IsNullOrWhiteSpace(promo.RequiredProductIds))
+                            {
+                                string[] rawIds = promo.RequiredProductIds.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                                for (int i = 0; i < rawIds.Length; i++)
+                                {
+                                    int pid = 0;
+                                    if (int.TryParse(rawIds[i].Trim(), out pid) && pid > 0 && !reqIds.Contains(pid))
+                                        reqIds.Add(pid);
+                                }
+                            }
+
+                            if (reqIds.Count > 0)
+                            {
+                                HashSet<int> cartIds = new HashSet<int>();
+                                if (cartItems != null)
+                                {
+                                    for (int i = 0; i < cartItems.Count; i++)
+                                    {
+                                        if (cartItems[i] != null && cartItems[i].Quantity > 0)
+                                            cartIds.Add(cartItems[i].ProductId);
+                                    }
+                                }
+
+                                List<string> missingNames = new List<string>();
+                                for (int i = 0; i < reqIds.Count; i++)
+                                {
+                                    if (!cartIds.Contains(reqIds[i]))
+                                    {
+                                        ProductInfo mp = GetProductById(reqIds[i]);
+                                        missingNames.Add(mp != null ? ("[" + mp.ProductCode + "] " + mp.ProductName) : ("SP #" + reqIds[i]));
+                                    }
+                                }
+
+                                if (missingNames.Count > 0)
+                                {
+                                    res.Message = "Mã combo '" + promo.VoucherCode + "' yêu cầu mua đủ các sản phẩm chỉ định. Còn thiếu: " + string.Join("; ", missingNames.ToArray());
+                                    return res;
+                                }
+                            }
+                        }
+
                         decimal discount = 0;
                         if (promo.DiscountType == "PERCENT")
                         {
@@ -1198,6 +1247,16 @@ namespace PCMComputer
                 return false;
             }
 
+            if (promo.DiscountType == "COMBO")
+            {
+                string[] parts = (promo.RequiredProductIds ?? "").Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length < 2)
+                {
+                    errorMsg = "Khuyến mãi Combo phải chọn ít nhất 2 sản phẩm chỉ định (X, Y, Z)!";
+                    return false;
+                }
+            }
+
             using (SqlConnection conn = GetConnection())
             {
                 conn.Open();
@@ -1216,9 +1275,9 @@ namespace PCMComputer
                 {
                     string ins = @"INSERT INTO dbo.KHUYENMAI (
                                        TEN_KHUYEN_MAI, MA_GIAM_GIA, LOAI_GIAM_GIA, MUC_GIAM_GIA, GIA_TRI_DON_TOI_THIEU,
-                                       MUC_GIAM_TOI_DA, GIOI_HAN_SU_DUNG, SO_LUOT_DA_DUNG, NGAY_BAT_DAU, NGAY_KET_THUC, MO_TA, DANG_HOAT_DONG
+                                       MUC_GIAM_TOI_DA, GIOI_HAN_SU_DUNG, SO_LUOT_DA_DUNG, NGAY_BAT_DAU, NGAY_KET_THUC, MO_TA, DANG_HOAT_DONG, SAN_PHAM_AP_DUNG
                                    ) VALUES (
-                                       @name, @code, @type, @val, @min, @max, @limit, 0, @start, @end, @desc, @act
+                                       @name, @code, @type, @val, @min, @max, @limit, 0, @start, @end, @desc, @act, @reqProds
                                    )";
                     using (SqlCommand cmd = new SqlCommand(ins, conn))
                     {
@@ -1233,6 +1292,7 @@ namespace PCMComputer
                         cmd.Parameters.AddWithValue("@end", promo.EndDate);
                         cmd.Parameters.AddWithValue("@desc", (promo.Description ?? "").Trim());
                         cmd.Parameters.AddWithValue("@act", promo.IsActive);
+                        cmd.Parameters.AddWithValue("@reqProds", string.IsNullOrWhiteSpace(promo.RequiredProductIds) ? (object)DBNull.Value : promo.RequiredProductIds.Trim());
                         cmd.ExecuteNonQuery();
                     }
                 }
@@ -1241,7 +1301,7 @@ namespace PCMComputer
                     string upd = @"UPDATE dbo.KHUYENMAI
                                    SET TEN_KHUYEN_MAI = @name, MA_GIAM_GIA = @code, LOAI_GIAM_GIA = @type, MUC_GIAM_GIA = @val,
                                        GIA_TRI_DON_TOI_THIEU = @min, MUC_GIAM_TOI_DA = @max, GIOI_HAN_SU_DUNG = @limit,
-                                       NGAY_BAT_DAU = @start, NGAY_KET_THUC = @end, MO_TA = @desc, DANG_HOAT_DONG = @act
+                                       NGAY_BAT_DAU = @start, NGAY_KET_THUC = @end, MO_TA = @desc, DANG_HOAT_DONG = @act, SAN_PHAM_AP_DUNG = @reqProds
                                    WHERE ID_KHUYENMAI = @id";
                     using (SqlCommand cmd = new SqlCommand(upd, conn))
                     {
@@ -1256,9 +1316,30 @@ namespace PCMComputer
                         cmd.Parameters.AddWithValue("@end", promo.EndDate);
                         cmd.Parameters.AddWithValue("@desc", (promo.Description ?? "").Trim());
                         cmd.Parameters.AddWithValue("@act", promo.IsActive);
+                        cmd.Parameters.AddWithValue("@reqProds", string.IsNullOrWhiteSpace(promo.RequiredProductIds) ? (object)DBNull.Value : promo.RequiredProductIds.Trim());
                         cmd.Parameters.AddWithValue("@id", promo.PromotionId);
                         cmd.ExecuteNonQuery();
                     }
+                }
+            }
+            return true;
+        }
+
+        public static bool DeletePromotion(int promoId, out string errorMsg)
+        {
+            errorMsg = "";
+            if (promoId <= 0)
+            {
+                errorMsg = "Mã khuyến mãi không hợp lệ.";
+                return false;
+            }
+            using (SqlConnection conn = GetConnection())
+            {
+                conn.Open();
+                using (SqlCommand del = new SqlCommand("DELETE FROM dbo.KHUYENMAI WHERE ID_KHUYENMAI = @id", conn))
+                {
+                    del.Parameters.AddWithValue("@id", promoId);
+                    del.ExecuteNonQuery();
                 }
             }
             return true;
@@ -1280,6 +1361,8 @@ namespace PCMComputer
             p.EndDate = Convert.ToDateTime(r["NGAY_KET_THUC"]);
             p.Description = r["MO_TA"] != DBNull.Value ? Convert.ToString(r["MO_TA"]) : "";
             p.IsActive = Convert.ToBoolean(r["DANG_HOAT_DONG"]);
+            p.RequiredProductIds = r["SAN_PHAM_AP_DUNG"] != DBNull.Value
+                                   ? Convert.ToString(r["SAN_PHAM_AP_DUNG"]) : "";
             return p;
         }
 
@@ -1784,6 +1867,181 @@ namespace PCMComputer
             o.CreatedAt = Convert.ToDateTime(r["NGAY_TAO"]);
             o.UpdatedAt = Convert.ToDateTime(r["NGAY_CAP_NHAT"]);
             return o;
+        }
+
+        // ====================================================================
+        // 7. SỔ ĐỊA CHỈ GIAO HÀNG (NHIỀU ĐỊA CHỈ + MẶC ĐỊNH + API TỈNH THÀNH VN)
+        // ====================================================================
+        public static List<ShippingAddressInfo> GetUserAddresses(int userId)
+        {
+            List<ShippingAddressInfo> list = new List<ShippingAddressInfo>();
+            using (SqlConnection conn = GetConnection())
+            {
+                conn.Open();
+                string sql = @"SELECT * FROM dbo.DIACHIGIAOHANG WHERE ID_TAIKHOAN = @uid ORDER BY LA_MAC_DINH DESC, ID_DIACHI DESC";
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@uid", userId);
+                    using (SqlDataReader r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            ShippingAddressInfo a = new ShippingAddressInfo();
+                            a.AddressId = Convert.ToInt32(r["ID_DIACHI"]);
+                            a.UserId = Convert.ToInt32(r["ID_TAIKHOAN"]);
+                            a.ReceiverName = Convert.ToString(r["TEN_NGUOI_NHAN"]);
+                            a.Phone = Convert.ToString(r["SO_DIEN_THOAI"]);
+                            a.Province = Convert.ToString(r["TINH_THANH"]);
+                            a.Ward = Convert.ToString(r["PHUONG_XA"]);
+                            a.StreetDetail = Convert.ToString(r["DIA_CHI_CHI_TIET"]);
+                            a.IsDefault = Convert.ToBoolean(r["LA_MAC_DINH"]);
+                            list.Add(a);
+                        }
+                    }
+                }
+            }
+            return list;
+        }
+
+        public static ShippingAddressInfo GetAddressById(int addressId, int userId)
+        {
+            List<ShippingAddressInfo> all = GetUserAddresses(userId);
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].AddressId == addressId) return all[i];
+            }
+            return null;
+        }
+
+        public static bool SaveUserAddress(ShippingAddressInfo addr, out string errorMsg)
+        {
+            errorMsg = "";
+            if (addr == null || addr.UserId <= 0)
+            {
+                errorMsg = "Tài khoản không hợp lệ.";
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(addr.ReceiverName) || string.IsNullOrWhiteSpace(addr.Phone)
+                || string.IsNullOrWhiteSpace(addr.Province) || string.IsNullOrWhiteSpace(addr.Ward)
+                || string.IsNullOrWhiteSpace(addr.StreetDetail))
+            {
+                errorMsg = "Vui lòng nhập đầy đủ họ tên, số điện thoại, tỉnh/thành, phường/xã và số nhà/tên đường.";
+                return false;
+            }
+
+            using (SqlConnection conn = GetConnection())
+            {
+                conn.Open();
+                int existingCount = 0;
+                using (SqlCommand cnt = new SqlCommand("SELECT COUNT(*) FROM dbo.DIACHIGIAOHANG WHERE ID_TAIKHOAN = @uid", conn))
+                {
+                    cnt.Parameters.AddWithValue("@uid", addr.UserId);
+                    existingCount = Convert.ToInt32(cnt.ExecuteScalar());
+                }
+                if (existingCount == 0) addr.IsDefault = true;
+
+                if (addr.IsDefault)
+                {
+                    using (SqlCommand clr = new SqlCommand("UPDATE dbo.DIACHIGIAOHANG SET LA_MAC_DINH = 0 WHERE ID_TAIKHOAN = @uid", conn))
+                    {
+                        clr.Parameters.AddWithValue("@uid", addr.UserId);
+                        clr.ExecuteNonQuery();
+                    }
+                }
+
+                if (addr.AddressId <= 0)
+                {
+                    string ins = @"INSERT INTO dbo.DIACHIGIAOHANG (ID_TAIKHOAN, TEN_NGUOI_NHAN, SO_DIEN_THOAI, TINH_THANH, PHUONG_XA, DIA_CHI_CHI_TIET, LA_MAC_DINH)
+                                   VALUES (@uid, @name, @ph, @prov, @ward, @st, @def)";
+                    using (SqlCommand cmd = new SqlCommand(ins, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@uid", addr.UserId);
+                        cmd.Parameters.AddWithValue("@name", addr.ReceiverName.Trim());
+                        cmd.Parameters.AddWithValue("@ph", addr.Phone.Trim());
+                        cmd.Parameters.AddWithValue("@prov", addr.Province.Trim());
+                        cmd.Parameters.AddWithValue("@ward", addr.Ward.Trim());
+                        cmd.Parameters.AddWithValue("@st", addr.StreetDetail.Trim());
+                        cmd.Parameters.AddWithValue("@def", addr.IsDefault);
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+                else
+                {
+                    string upd = @"UPDATE dbo.DIACHIGIAOHANG
+                                   SET TEN_NGUOI_NHAN = @name, SO_DIEN_THOAI = @ph, TINH_THANH = @prov,
+                                       PHUONG_XA = @ward, DIA_CHI_CHI_TIET = @st, LA_MAC_DINH = @def
+                                   WHERE ID_DIACHI = @id AND ID_TAIKHOAN = @uid";
+                    using (SqlCommand cmd = new SqlCommand(upd, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@name", addr.ReceiverName.Trim());
+                        cmd.Parameters.AddWithValue("@ph", addr.Phone.Trim());
+                        cmd.Parameters.AddWithValue("@prov", addr.Province.Trim());
+                        cmd.Parameters.AddWithValue("@ward", addr.Ward.Trim());
+                        cmd.Parameters.AddWithValue("@st", addr.StreetDetail.Trim());
+                        cmd.Parameters.AddWithValue("@def", addr.IsDefault);
+                        cmd.Parameters.AddWithValue("@id", addr.AddressId);
+                        cmd.Parameters.AddWithValue("@uid", addr.UserId);
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+
+                if (addr.IsDefault)
+                {
+                    using (SqlCommand sync = new SqlCommand("UPDATE dbo.TAIKHOAN SET DIA_CHI = @full WHERE ID_TAIKHOAN = @uid", conn))
+                    {
+                        sync.Parameters.AddWithValue("@full", addr.FullAddress);
+                        sync.Parameters.AddWithValue("@uid", addr.UserId);
+                        sync.ExecuteNonQuery();
+                    }
+                }
+            }
+            return true;
+        }
+
+        public static void SetDefaultAddress(int addressId, int userId)
+        {
+            ShippingAddressInfo target = GetAddressById(addressId, userId);
+            if (target == null) return;
+            using (SqlConnection conn = GetConnection())
+            {
+                conn.Open();
+                using (SqlCommand clr = new SqlCommand("UPDATE dbo.DIACHIGIAOHANG SET LA_MAC_DINH = 0 WHERE ID_TAIKHOAN = @uid", conn))
+                {
+                    clr.Parameters.AddWithValue("@uid", userId);
+                    clr.ExecuteNonQuery();
+                }
+                using (SqlCommand set = new SqlCommand("UPDATE dbo.DIACHIGIAOHANG SET LA_MAC_DINH = 1 WHERE ID_DIACHI = @id AND ID_TAIKHOAN = @uid", conn))
+                {
+                    set.Parameters.AddWithValue("@id", addressId);
+                    set.Parameters.AddWithValue("@uid", userId);
+                    set.ExecuteNonQuery();
+                }
+                using (SqlCommand sync = new SqlCommand("UPDATE dbo.TAIKHOAN SET DIA_CHI = @full WHERE ID_TAIKHOAN = @uid", conn))
+                {
+                    sync.Parameters.AddWithValue("@full", target.FullAddress);
+                    sync.Parameters.AddWithValue("@uid", userId);
+                    sync.ExecuteNonQuery();
+                }
+            }
+        }
+
+        public static void DeleteUserAddress(int addressId, int userId)
+        {
+            using (SqlConnection conn = GetConnection())
+            {
+                conn.Open();
+                using (SqlCommand del = new SqlCommand("DELETE FROM dbo.DIACHIGIAOHANG WHERE ID_DIACHI = @id AND ID_TAIKHOAN = @uid", conn))
+                {
+                    del.Parameters.AddWithValue("@id", addressId);
+                    del.Parameters.AddWithValue("@uid", userId);
+                    del.ExecuteNonQuery();
+                }
+            }
+            List<ShippingAddressInfo> rem = GetUserAddresses(userId);
+            if (rem.Count > 0 && !rem[0].IsDefault)
+            {
+                SetDefaultAddress(rem[0].AddressId, userId);
+            }
         }
     }
 }

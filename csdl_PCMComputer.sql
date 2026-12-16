@@ -370,11 +370,12 @@ CREATE TABLE dbo.KHUYENMAI (
     NGAY_KET_THUC DATETIME NOT NULL, -- Thời điểm kết thúc
     MO_TA NVARCHAR(500) NULL, -- Mô tả chương trình
     DANG_HOAT_DONG BIT NOT NULL CONSTRAINT DF_KHUYENMAI_DANG_HOAT_DONG DEFAULT (1), -- Chương trình đang hoạt động
-    CONSTRAINT CK_KHUYENMAI_LOAI_GIAM CHECK (LOAI_GIAM_GIA IN ('PERCENT', 'AMOUNT')),
+    SAN_PHAM_AP_DUNG NVARCHAR(500) NULL, -- Danh sách ID sản phẩm chỉ định cho khuyến mãi COMBO
+    CONSTRAINT CK_KHUYENMAI_LOAI_GIAM CHECK (LOAI_GIAM_GIA IN ('PERCENT', 'AMOUNT', 'COMBO')),
     CONSTRAINT CK_KHUYENMAI_THOI_HAN CHECK (NGAY_KET_THUC >= NGAY_BAT_DAU),
     CONSTRAINT CK_KHUYENMAI_MUC_GIAM CHECK (
         (LOAI_GIAM_GIA = 'PERCENT' AND MUC_GIAM_GIA > 0 AND MUC_GIAM_GIA <= 100)
-        OR (LOAI_GIAM_GIA = 'AMOUNT' AND MUC_GIAM_GIA > 0)
+        OR (LOAI_GIAM_GIA IN ('AMOUNT', 'COMBO') AND MUC_GIAM_GIA > 0)
     )
 );
 
@@ -491,28 +492,28 @@ VALUES
  N'Laptop Gaming cao cấp dòng AORUS 16X sở hữu thiết kế chuẩn Esports, tản nhiệt WINDFORCE Infinity mát mẻ và màn hình 16:10 viền siêu mỏng.',
  3, 1, 15, N'Đang kinh doanh'),
 
-(N'NBGI0049', N'Laptop Gigabyte Gaming A16 CMHH2VN893SH (Core i7-13620H | RTX 4050 6GB | 16GB DDR5 | 512GB SSD | 16 inch 165Hz)',
+(N'NBGI0049', N'Laptop Gigabyte Gaming A16 (Core i5-13420H | RTX 4050 6GB | 16GB DDR5 | 512GB SSD | 16 inch WUXGA 165Hz)',
  1, N'Gigabyte', 28990000, 22490000, 12, 24, N'./anh pc/lap_giga.jpg',
- N'CPU: Intel Core i7-13620H (10 nhân 16 luồng, tới 4.9GHz) | VGA: NVIDIA GeForce RTX 4050 6GB GDDR6 | RAM: 16GB DDR5 5200MHz | Ổ cứng: 512GB NVMe PCIe Gen4 SSD | Màn hình: 16 inch FHD+ (1920x1200) IPS 165Hz | Kết nối: Wi-Fi 6E, Bluetooth 5.2, HDMI 2.1 | HĐH: Windows 11 Home',
- N'Hiệu năng vượt trội trong tầm giá cho sinh viên kỹ thuật, lập trình viên và game thủ với card đồ họa RTX 4000 series hỗ trợ DLSS 3.',
+ N'CPU: Intel Core i5-13420H (8 nhân 12 luồng, tới 4.6GHz) | VGA: NVIDIA GeForce RTX 4050 6GB GDDR6 | RAM: 16GB DDR5 | Ổ cứng: 512GB PCIe Gen4x4 NVMe SSD | Màn hình: 16 inch WUXGA (1920x1200) IPS 165Hz | Pin: 76Wh',
+ N'Laptop Gigabyte Gaming A16 sở hữu chip Intel Core i5-13420H kết hợp RTX 4050 6GB và pin 76Wh bền bỉ, chiến mượt game Esport và đồ họa.',
  3, 1, 24, N'Đang kinh doanh'),
 
-(N'NBAS1483', N'Laptop ASUS Gaming V16 V3607VM-RP044W (Core i7-14650HX | RTX 4060 8GB | 16GB RAM | 1TB SSD | 16 inch 144Hz)',
+(N'NBAS1483', N'Laptop ASUS Gaming V16 V3607VM-RP044W (Intel Core 7 240H | RTX 5060 | 16GB DDR5 | 1TB SSD | 16 inch WUXGA 144Hz)',
  1, N'ASUS', 37300000, 32990000, 6, 24, N'./anh pc/lap_asus.jpg',
- N'CPU: Intel Core i7-14650HX (16 nhân 24 luồng, 5.2GHz) | VGA: NVIDIA GeForce RTX 4060 8GB GDDR6 TGP 140W | RAM: 16GB DDR5 5600MHz | Ổ cứng: 1TB M.2 NVMe PCIe 4.0 SSD | Màn hình: 16 inch FHD+ 16:10 144Hz IPS chống chói | Bàn phím: LED RGB Backlit | HĐH: Windows 11 Home',
- N'Laptop ASUS Gaming V16 mang sức mạnh vi xử lý Intel thế hệ 14 HX-series cùng GPU RTX 4060 full TGP, xử lý mượt mà mọi tác vụ đồ họa nặng.',
+ N'CPU: Intel Core 7 240H | VGA: NVIDIA GeForce RTX 5060 | RAM: 16GB DDR5 SO-DIMM | Ổ cứng: 1TB M.2 NVMe PCIe 4.0 SSD | Màn hình: 16 inch WUXGA (1920x1200) IPS 16:10 144Hz | Phím tắt: Copilot | HĐH: Windows 11 Home',
+ N'Laptop ASUS Gaming V16 V3607VM-RP044W thế hệ mới trang bị Intel Core 7 240H và GPU RTX 5060 mạnh mẽ, đạt chuẩn độ bền quân sự MIL-STD-810H.',
  4, 1, 19, N'Đang kinh doanh'),
 
-(N'NBMS0301', N'Laptop MSI Katana 15 B13VFK-676VN (Intel Core i7-13620H | RTX 4060 8GB | 16GB DDR5 | 1TB SSD | 15.6 inch 144Hz)',
- 1, N'MSI', 26560000, 24990000, 9, 24, N'./anh pc/lap3.jpg',
- N'CPU: Intel Core i7-13620H (24MB Cache, up to 4.90 GHz) | VGA: NVIDIA GeForce RTX 4060 Laptop GPU 8GB GDDR6 | RAM: 16GB (2x8GB) DDR5-5200 | Ổ cứng: 1TB NVMe PCIe SSD Gen4x4 | Màn hình: 15.6 inch FHD (1920x1080) 144Hz IPS-Level | Tản nhiệt: Cooler Boost 5 (2 quạt 6 ống đồng)',
- N'Dòng MSI Katana 15 nổi tiếng với bàn phím RGB 4 vùng hành trình 1.7mm và hệ thống tản nhiệt Cooler Boost 5 bền bỉ khi chiến game dài giờ.',
+(N'NBMS0301', N'Laptop ASUS Zenbook A14 UX3407QA-QD299WS (Snapdragon X Plus | 16GB LPDDR5X | 512GB SSD | 14 inch Lumina OLED)',
+ 2, N'ASUS', 28990000, 25990000, 9, 24, N'./anh pc/lap3.jpg',
+ N'CPU: Qualcomm Snapdragon X Plus X1P-26-100 | GPU: Qualcomm Adreno | RAM: 16GB LPDDR5X | Ổ cứng: 512GB M.2 NVMe PCIe 4.0 SSD | Màn hình: 14 inch Lumina OLED FHD 60Hz | Chuẩn: Copilot+ PC | HĐH: Windows 11 Home',
+ N'ASUS Zenbook A14 siêu mỏng nhẹ chuẩn Copilot+ PC với màn hình Lumina OLED 14 inch rực rỡ và thời lượng pin ấn tượng cả ngày.',
  2, 1, 14, N'Đang kinh doanh'),
 
-(N'NBAS1990', N'Laptop ASUS ROG Strix SCAR 16 G634JZ (Core i9-13980HX | RTX 4080 12GB | 32GB DDR5 | 1TB SSD | 16 inch MiniLED 240Hz)',
- 1, N'ASUS', 60990000, 59990000, 4, 24, N'./anh pc/lap5.jpg',
- N'CPU: Intel Core i9-13980HX (24 nhân 32 luồng, tới 5.6GHz) | VGA: NVIDIA GeForce RTX 4080 12GB GDDR6 TGP 175W | RAM: 32GB DDR5 4800MHz | Ổ cứng: 1TB PCIe 4.0 NVMe M.2 Performance SSD | Màn hình: ROG Nebula HDR 16 inch QHD+ Mini LED 240Hz, 100% DCI-P3, 1100 nits | Tản nhiệt: 3 quạt Tri-Fan & Keo kim loại lỏng Conductonaut Extreme',
- N'Siêu phẩm flagship ASUS ROG Strix SCAR 16 dành cho game thủ chuyên nghiệp và kỹ sư AI/3D cần hiệu năng đỉnh cao không thỏa hiệp.',
+(N'NBAS1990', N'Laptop MSI Stealth 16 AI+ Copilot+PC (Intel Core Ultra 9 | RTX 5070 8GB | 32GB DDR5 | 1TB SSD | 16 inch QHD+ 240Hz)',
+ 1, N'MSI', 60990000, 59990000, 4, 24, N'./anh pc/lap5.jpg',
+ N'CPU: Intel Core Ultra 9 | VGA: NVIDIA GeForce RTX 5070 8GB GDDR7 | RAM: 32GB DDR5 | Ổ cứng: 1TB NVMe PCIe Gen4 SSD | Màn hình: 16 inch QHD+ 240Hz | Âm thanh: Dynaudio | Chuẩn: Copilot+ PC',
+ N'Siêu phẩm MSI Stealth đạt giải PCWorld Best of CES 2025, thiết kế mỏng nhẹ cao cấp với loa Dynaudio và sức mạnh AI vượt trội.',
  4, 1, 7, N'Đang kinh doanh'),
 
 -- 2. Laptop - Máy Tính Xách Tay (CategoryId = 2)
@@ -523,7 +524,7 @@ VALUES
  2, 1, 31, N'Đang kinh doanh'),
 
 (N'NBDE0512', N'Laptop Dell Inspiron 15 3530 N5I7240W1 (Core i7-1355U | 16GB RAM | 512GB SSD | 15.6 inch FHD 120Hz | Win 11 + Office)',
- 2, N'Dell', 21990000, 19490000, 10, 12, N'./anh pc/lap4.jpg',
+ 2, N'Dell', 21990000, 19490000, 10, 12, N'./anh pc/lap_dell_inspiron.jpg',
  N'CPU: Intel Core i7-1355U (12MB Cache, up to 5.0 GHz) | VGA: Intel Iris Xe Graphics | RAM: 16GB DDR4 3200MHz (2 khe) | Ổ cứng: 512GB M.2 PCIe NVMe SSD | Màn hình: 15.6 inch FHD (1920x1080) 120Hz 250 nits WVA Anti-Glare | Phần mềm: Windows 11 Home + Office Home & Student vĩnh viễn',
  N'Laptop Dell Inspiron 15 3530 độ bền chuẩn doanh nghiệp, màn hình 120Hz mượt mà kèm bản quyền Office vĩnh viễn.',
  2, 0, 16, N'Đang kinh doanh'),
@@ -587,7 +588,7 @@ VALUES
  2, 0, 42, N'Đang kinh doanh'),
 
 (N'CPIN1490', N'CPU Intel Core i9-14900K (24 Nhân 32 Luồng | Up to 6.0GHz | 36MB Cache | Socket LGA1700)',
- 6, N'Intel', 16490000, 14690000, 11, 36, N'./anh pc/cpu.jpg',
+ 6, N'Intel', 16490000, 14690000, 11, 36, N'./anh pc/cpu_i9.jpg',
  N'Số nhân / Số luồng: 24 Nhân (8 P-core + 16 E-core) / 32 Luồng | Xung nhịp tối đa: 6.0 GHz (Thermal Velocity Boost) | Bộ nhớ đệm: 36MB Intel Smart Cache | Đồ họa tích hợp: Intel UHD Graphics 770 | Hỗ trợ RAM: DDR5 5600MHz & DDR4 3200MHz | Điện năng TDP: 125W (Max Turbo 253W) | Socket: FCLGA1700',
  N'Bộ vi xử lý Intel Core i9-14900K mở khóa hệ số nhân, mang lại tốc độ xung nhịp lên tới 6.0GHz cho trải nghiệm gaming và sáng tạo nội dung đỉnh cao.',
  2, 0, 18, N'Đang kinh doanh'),
@@ -599,7 +600,7 @@ VALUES
  1, 0, 39, N'Đang kinh doanh'),
 
 (N'VGAS4060', N'VGA ASUS Dual GeForce RTX 4060 OC Edition 8GB GDDR6 (DLSS 3 | Axial-tech Fan)',
- 6, N'ASUS', 9690000, 8490000, 14, 36, N'./anh pc/vga.jpg',
+ 6, N'ASUS', 9690000, 8490000, 14, 36, N'./anh pc/vga_asus_4060.jpg',
  N'GPU: NVIDIA GeForce RTX 4060 | VRAM: 8GB GDDR6 128-bit | Nhân CUDA: 3072 | Xung nhịp OC Mode: 2535 MHz | Công nghệ: DLSS 3, Ray Tracing thế hệ 3, NVIDIA Reflex | Quạt: 2x Axial-tech với chế độ 0dB | Nguồn đề xuất: 550W',
  N'Card đồ họa kiến trúc Ada Lovelace tiết kiệm điện năng, hiệu năng Ray Tracing và Frame Generation vượt trội.',
  2, 0, 27, N'Đang kinh doanh'),
@@ -618,10 +619,10 @@ VALUES
  4, 0, 8, N'Đang kinh doanh'),
 
 -- 8. Bàn Phím, Chuột - Gaming / Máy chơi game (CategoryId = 8)
-(N'NBAS1535', N'Máy Chơi Game Cầm Tay ASUS ROG Ally RC71L-NH002W (AMD Ryzen Z1 Extreme | 16GB LPDDR5 | 512GB SSD | 7 inch FHD 120Hz)',
- 8, N'ASUS', 14990000, 13490000, 8, 24, N'./anh pc/rog_ally.jpg',
- N'Vi xử lý: AMD Ryzen Z1 Extreme (8 nhân 16 luồng, kiến trúc Zen 4, đồ họa RDNA 3 8.6 TFlops) | RAM: 16GB LPDDR5 6400MHz Dual Channel | Ổ cứng: 512GB PCIe 4.0 NVMe M.2 SSD | Màn hình: 7 inch FHD (1920x1080) IPS Cảm ứng 120Hz, 500 nits, Gorilla Glass Victus | Trọng lượng: 608g | Hệ điều hành: Windows 11 Home bản quyền (Chơi mọi game Steam, Epic, Xbox Game Pass)',
- N'Máy chơi game cầm tay chạy Windows 11 mạnh mẽ nhất từ ASUS ROG, cho phép chiến mượt các tựa game PC AAA mọi lúc mọi nơi.',
+(N'NBAS1535', N'Máy Chơi Game Cầm Tay ASUS ROG Xbox Ally (AMD Ryzen Z2 A | 16GB LPDDR5 | 512GB SSD | 7 inch FHD 120Hz)',
+ 13, N'ASUS', 14990000, 13490000, 8, 24, N'./anh pc/rog_ally.jpg',
+ N'Vi xử lý: AMD Ryzen Z2 A | RAM: 16GB LPDDR5 | Ổ cứng: 512GB PCIe 4.0 NVMe SSD | Màn hình: 7 inch FHD 120Hz cảm ứng | Pin: 60Wh | Trải nghiệm: Xbox Experience & Windows 11',
+ N'Máy chơi game cầm tay ASUS ROG Xbox Ally thiết kế công thái học cầm nắm thoải mái, pin 60Wh chiến mượt mọi tựa game.',
  1, 0, 19, N'Đang kinh doanh'),
 
 -- 9. Các sản phẩm và phụ kiện công nghệ (Khai thác 100% hình ảnh trong ./anh pc/)
@@ -685,10 +686,10 @@ VALUES
  N'Bộ phát Wi-Fi gaming chuyên nghiệp tối ưu đường truyền cho game thủ, thiết kế đậm chất chiến binh và hệ thống đèn Aura RGB rực rỡ.',
  2, 0, 19, N'Đang kinh doanh'),
 
-(N'PHON0105', N'Thiết Bị Chơi Game Di Động ASUS ROG Ally X 2024 (Ryzen Z1 Extreme | 24GB RAM | 1TB SSD | Pin 80Wh)',
- 13, N'ASUS', 24990000, 22990000, 5, 24, N'./anh pc/rog_ally.jpg',
- N'CPU: AMD Ryzen Z1 Extreme | RAM: 24GB LPDDR5X-7500 | SSD: 1TB M.2 2280 PCIe 4.0 | Pin: 80Wh gấp đôi thời lượng sử dụng | Cổng: 2x USB-C (1x USB4 Thunderbolt)',
- N'Phiên bản nâng cấp hoàn hảo của thiết bị di động chơi game cầm tay với 24GB RAM và pin 80Wh.',
+(N'PHON0105', N'Điện Thoại iPhone 16 Pro Max 256GB Chính Hãng VN/A (Titan Trắng | Chip A18 Pro | 6.9 inch Super Retina XDR)',
+ 13, N'Apple', 34990000, 32490000, 5, 24, N'./anh pc/phone_iphone16_pro.jpg',
+ N'Màn hình: 6.9 inch Super Retina XDR OLED 120Hz | Chip: Apple A18 Pro 3nm | Bộ nhớ: 256GB | Camera: Fusion 48MP + Telephoto 5x + Nút Camera Control | Khung viền: Titanium cấp 5',
+ N'iPhone 16 Pro Max bản Titan Trắng sang trọng, màn hình 6.9 inch siêu mỏng cùng chip A18 Pro hỗ trợ Apple Intelligence.',
  2, 0, 10, N'Đang kinh doanh'),
 
 (N'PS5S0101', N'Máy Chơi Game Sony PlayStation 5 (PS5) Slim Standard Edition 1TB (Có Ổ Đĩa Blu-ray 4K Ultra HD)',
@@ -733,16 +734,16 @@ VALUES
  N'Đỉnh cao của dòng Ultrabook doanh nhân cao cấp với bàn phím liền mạch không viền Zero-lattice, touchpad vô hình và chip AI xử lý thông minh.',
  3, 1, 16, N'Đang kinh doanh'),
 
-(N'NBHP0207', N'Laptop HP Pavilion 14-dv2073TU (Intel Core i5-1235U | 16GB RAM | 512GB SSD | 14 inch FHD IPS | Vàng Gold)',
- 2, N'HP', 17890000, 15490000, 25, 12, N'./anh pc/lap_hp.jpg',
- N'CPU: Intel Core i5-1235U (10 nhân 12 luồng, Turbo 4.4GHz) | RAM: 16GB DDR4 3200MHz | Ổ cứng: 512GB PCIe NVMe M.2 SSD | Màn hình: 14 inch Full HD IPS chống chói | Âm thanh: Bang & Olufsen | Trọng lượng: 1.41 kg',
- N'Mẫu laptop thời trang mỏng nhẹ với tông màu vàng đồng lịch lãm, thời lượng pin cả ngày, hoàn hảo cho nhân viên văn phòng và sinh viên.',
+(N'NBHP0207', N'Laptop Gaming HP Victus 16-r0217TX (Intel Core i5-13500H | RTX 4050 6GB | 16GB DDR5 | 512GB SSD | 16.1 inch FHD 144Hz)',
+ 1, N'HP', 24990000, 21490000, 25, 12, N'./anh pc/lap_hp.jpg',
+ N'CPU: Intel Core i5-13500H (12 nhân 16 luồng, Turbo 4.7GHz) | VGA: NVIDIA GeForce RTX 4050 6GB GDDR6 | RAM: 16GB DDR5 5200MHz | Ổ cứng: 512GB PCIe Gen4 NVMe SSD | Màn hình: 16.1 inch FHD IPS 144Hz | Âm thanh: B&O',
+ N'HP Victus 16 thiết kế tối giản sang trọng, hiệu năng gaming mạnh mẽ với card RTX 4050 6GB và màn hình 16.1 inch 144Hz.',
  2, 0, 48, N'Đang kinh doanh'),
 
-(N'NBLN015I', N'Laptop Lenovo IdeaPad Slim 3 15IAH8 (Intel Core i5-12450H | 16GB LPDDR5 | 512GB SSD | 15.6 inch FHD IPS)',
- 2, N'Lenovo', 15990000, 13990000, 30, 24, N'./anh pc/lap_lenovo.jpg',
- N'CPU: Intel Core i5-12450H (8 nhân 12 luồng, dòng H hiệu năng cao 45W) | RAM: 16GB LPDDR5 4800MHz | Ổ cứng: 512GB SSD PCIe NVMe | Màn hình: 15.6 inch FHD IPS 300 nits | Độ bền: MIL-STD-810H | Trọng lượng: 1.62 kg',
- N'Trang bị chip dòng H mạnh mẽ vượt trội trong phân khúc giá phổ thông, bàn phím số đầy đủ thuận tiện nhập liệu kế toán và học tập.',
+(N'NBLN015I', N'Laptop Gaming Lenovo Legion 5 16ARP9 (AMD Ryzen 7 7840HS | RTX 4060 8GB | 16GB DDR5 | 512GB SSD | 16 inch WQXGA 165Hz)',
+ 1, N'Lenovo', 32990000, 28990000, 30, 24, N'./anh pc/lap_lenovo.jpg',
+ N'CPU: AMD Ryzen 7 7840HS (8 nhân 16 luồng, tới 5.1GHz) | VGA: NVIDIA GeForce RTX 4060 8GB GDDR6 | RAM: 16GB DDR5 5600MHz | Ổ cứng: 512GB PCIe 4.0 NVMe SSD | Màn hình: 16 inch WQXGA (2560x1600) 165Hz 100% sRGB | Bàn phím: RGB 4 vùng',
+ N'Lenovo Legion 5 trang bị vi xử lý AMD Ryzen 7 mạnh mẽ, tản nhiệt ColdFront mát mẻ và bàn phím Legion TrueStrike RGB.',
  1, 0, 55, N'Đang kinh doanh'),
 
 (N'NBTP0145', N'Laptop Lenovo ThinkPad E14 Gen 5 (Intel Core i7-1355U | 16GB DDR4 | 512GB NVMe SSD | 14 inch WUXGA IPS)',
@@ -839,7 +840,169 @@ VALUES
  14, N'Garmin', 12190000, 10990000, 18, 12, N'./anh pc/watch_garmin.jpg',
  N'Màn hình: AMOLED 1.3 inch cảm ứng kính Gorilla Glass 3 | Định vị: Đa băng tần GNSS với công nghệ SatIQ | Pin: Lên đến 13 ngày | Tính năng: Báo cáo buổi sáng Morning Report, Trạng thái luyện tập Training Readiness, VO2 Max',
  N'Người bạn đồng hành số 1 cho người chạy bộ và ba môn phối hợp (Triathlon), tích hợp kho nhạc và kế hoạch tập luyện cá nhân hóa theo từng ngày.',
- 2, 0, 24, N'Đang kinh doanh');
+ 2, 0, 24, N'Đang kinh doanh'),
+
+(N'NBAS507Z', N'Laptop Gaming ASUS TUF Gaming F15 FX507ZC4 (Intel Core i5-12500H | RTX 3050 | 16GB | 512GB | 15.6 inch 144Hz)',
+ 1, N'ASUS', 22490000, 18990000, 14, 24, N'./anh pc/lap_asus_tuf_f15.jpg',
+ N'CPU: Intel Core i5-12500H (12 nhân 16 luồng) | VGA: RTX 3050 4GB GDDR6 | RAM: 16GB DDR4 3200MHz | SSD: 512GB NVMe | Màn hình: 15.6 inch FHD 144Hz Adaptive-Sync',
+ N'ASUS TUF Gaming F15 chuẩn độ bền quân đội Mỹ MIL-STD-810H, tản nhiệt Arc Flow 84 cánh êm ái.',
+ 2, 1, 27, N'Đang kinh doanh'),
+
+(N'NBAC1551', N'Laptop Gaming Acer Nitro V 15 ANV15-51 (Intel Core i5-13420H | RTX 4050 6GB | 16GB DDR5 | 512GB | 15.6 inch 144Hz)',
+ 1, N'Acer', 23990000, 20490000, 11, 24, N'./anh pc/lap_acer_nitro_v.jpg',
+ N'CPU: Intel Core i5-13420H | VGA: NVIDIA GeForce RTX 4050 6GB GDDR6 | RAM: 16GB DDR5 5200MHz | SSD: 512GB Gen4 | Màn hình: 15.6 inch FHD IPS 144Hz',
+ N'Acer Nitro V 15 mang thiết kế tối giản hiện đại, kết hợp sức mạnh RTX 4050 và hệ thống 2 quạt tản nhiệt tối ưu.',
+ 2, 1, 21, N'Đang kinh doanh'),
+
+(N'NBAP13M3', N'Laptop Apple MacBook Air 13 inch M3 2024 16GB/256GB (Midnight | Liquid Retina | Pin 18 Giờ)',
+ 2, N'Apple', 28990000, 26490000, 12, 12, N'./anh pc/lap_macbook_air_m3.jpg',
+ N'Chip: Apple M3 8-core CPU / 8-core GPU | RAM: 16GB Unified Memory | SSD: 256GB | Màn hình: 13.6 inch Liquid Retina True Tone | Trọng lượng: 1.24 kg | Màu: Midnight',
+ N'MacBook Air M3 màu Midnight siêu mỏng nhẹ không quạt tản nhiệt, hiệu năng vượt trội cho văn phòng, lập trình và sáng tạo nội dung.',
+ 3, 1, 33, N'Đang kinh doanh'),
+
+(N'NBAS1505', N'Laptop ASUS Vivobook 15 OLED A1505VA (Intel Core i5-13500H | 16GB | 512GB SSD | 15.6 inch FHD OLED)',
+ 2, N'ASUS', 18990000, 16490000, 16, 24, N'./anh pc/lap_asus_vivobook_15.jpg',
+ N'CPU: Intel Core i5-13500H | RAM: 16GB DDR4 | SSD: 512GB NVMe | Màn hình: 15.6 inch FHD OLED 600 nits, 100% DCI-P3, Pantone Validated | Bảo mật: Vân tay 1 chạm',
+ N'ASUS Vivobook 15 OLED sở hữu màn hình Lumina OLED chuẩn điện ảnh 100% DCI-P3 bảo vệ mắt cùng chip H hiệu năng cao.',
+ 2, 0, 29, N'Đang kinh doanh'),
+
+(N'PCGM0301', N'PC Gaming PCM SHADOW RTX 4060 (Intel Core i5-13400F | RTX 4060 8GB | 16GB | 512GB NVMe | Tản Nước AIO 240)',
+ 3, N'PCM Build', 24990000, 21990000, 8, 36, N'./anh pc/pc_gaming_black.jpg',
+ N'CPU: Intel Core i5-13400F | Mainboard: B760M Gaming | RAM: 16GB DDR4 3200MHz RGB | VGA: RTX 4060 8GB GDDR6 | SSD: 512GB NVMe | Tản nhiệt: AIO 240mm ARGB | Case: Kính cường lực Đen',
+ N'Cấu hình PC Gaming PCM SHADOW tông đen huyền bí kết hợp tản nhiệt nước AIO ARGB, cân mượt mọi tựa game AAA ở Full HD / 2K.',
+ 3, 1, 14, N'Đang kinh doanh'),
+
+(N'PCGM0302', N'PC Gaming PCM CRIMSON RYZEN 7 (AMD Ryzen 7 5700X | RTX 4060 Ti 8GB | 32GB | 1TB NVMe | LED Red ARGB)',
+ 3, N'PCM Build', 26990000, 23990000, 6, 36, N'./anh pc/pc_gaming_red.jpg',
+ N'CPU: AMD Ryzen 7 5700X (8 nhân 16 luồng) | Mainboard: B550M | RAM: 32GB DDR4 3200MHz | VGA: RTX 4060 Ti 8GB | SSD: 1TB NVMe | Case: Mid-Tower Kính Cường Lực Fan Đỏ',
+ N'Bộ PC Gaming PCM CRIMSON phong cách Đen - Đỏ mạnh mẽ, sẵn 32GB RAM cho cả stream game và edit video.',
+ 3, 0, 11, N'Đang kinh doanh'),
+
+(N'PCWS0401', N'PC Đồ Họa PCM AI WORKSTATION PRO (Intel Core i9-14900K | RTX 4090 24GB | 64GB DDR5 | 2TB Gen4 SSD)',
+ 4, N'PCM Build', 89990000, 84990000, 3, 36, N'./anh pc/pc_workstation_pro.jpg',
+ N'CPU: Intel Core i9-14900K | Mainboard: Z790 Creator Pro | RAM: 64GB DDR5 6000MHz | VGA: RTX 4090 24GB GDDR6X | SSD: 2TB PCIe 4.0 NVMe | PSU: 1000W 80 Plus Platinum | Case: Workstation Tối Giản',
+ N'Cỗ máy trạm AI Workstation chuyên dụng train LLM, render 3D Octane/Redshift và dựng phim 8K chuyên nghiệp.',
+ 4, 0, 5, N'Đang kinh doanh'),
+
+(N'PCWS0402', N'PC Đồ Họa PCM CREATOR PRO 100M (Intel Core i7-14700K | RTX 4080 Super 16GB | 64GB DDR5 | 2TB SSD)',
+ 4, N'PCM Build', 69990000, 64990000, 4, 36, N'./anh pc/pc_creator_white.jpg',
+ N'CPU: Intel Core i7-14700K | VGA: RTX 4080 SUPER 16GB | RAM: 64GB DDR5 | SSD: 2TB NVMe Gen4 | Tản nhiệt: AIO 360mm | PSU: 850W 80 Plus Gold',
+ N'Hệ thống PC Đồ họa cao cấp tối ưu hiệu năng đa nhiệm cho Studio thiết kế, kiến trúc và sản xuất nội dung số.',
+ 3, 0, 7, N'Đang kinh doanh'),
+
+(N'PCOF7010', N'PC Văn Phòng Đồng Bộ Dell OptiPlex 7010 SFF (Intel Core i5-13500 | 16GB RAM | 512GB NVMe SSD)',
+ 5, N'Dell', 15490000, 13990000, 20, 36, N'./anh pc/pc_office_dell.jpg',
+ N'CPU: Intel Core i5-13500 (14 nhân 20 luồng) | RAM: 16GB DDR4 3200MHz | SSD: 512GB M.2 PCIe NVMe | Đồ họa: Intel UHD 770 | Kiểu dáng: Small Form Factor nhỏ gọn',
+ N'Máy tính đồng bộ doanh nghiệp Dell OptiPlex 7010 SFF siêu bền, vận hành êm ái 24/7 và tiết kiệm diện tích bàn làm việc.',
+ 2, 0, 34, N'Đang kinh doanh'),
+
+(N'PCOF280G', N'PC Văn Phòng Đồng Bộ HP Pro Tower 280 G9 (Intel Core i3-13100 | 8GB RAM | 256GB NVMe SSD | Win 11)',
+ 5, N'HP', 11290000, 9890000, 25, 24, N'./anh pc/pc_office_hp.jpg',
+ N'CPU: Intel Core i3-13100 (4 nhân 8 luồng) | RAM: 8GB DDR4 3200MHz | SSD: 256GB PCIe NVMe | Kết nối: Wi-Fi 6, Bluetooth 5.2, HDMI, VGA | HĐH: Windows 11 Home SL',
+ N'HP Pro Tower 280 G9 giải pháp máy tính văn phòng ổn định, bảo mật cao và dễ dàng nâng cấp cho doanh nghiệp vừa và nhỏ.',
+ 1, 0, 28, N'Đang kinh doanh'),
+
+(N'SSDWD850', N'Ổ Cứng SSD WD Black SN850X 1TB M.2 NVMe PCIe Gen4 x4 (Đọc 7300 MB/s | Ghi 6300 MB/s)',
+ 6, N'Western Digital', 3190000, 2590000, 45, 60, N'./anh pc/ssd_wd_sn850x.jpg',
+ N'Dung lượng: 1TB | Chuẩn: M.2 2280 PCIe Gen4 x4 NVMe | Đọc tuần tự: 7,300 MB/s | Ghi tuần tự: 6,300 MB/s | Độ bền: 600 TBW | Tính năng: Game Mode 2.0',
+ N'SSD hiệu năng cao WD Black SN850X tối ưu cho game thủ PC, laptop cao cấp và mở rộng bộ nhớ PS5.',
+ 2, 1, 52, N'Đang kinh doanh'),
+
+(N'RAMGS032', N'RAM Desktop G.SKILL Trident Z5 RGB 32GB (2x16GB) DDR5 6000MHz (Silver | Intel XMP 3.0)',
+ 6, N'G.SKILL', 3890000, 3390000, 30, 36, N'./anh pc/ram_gskill_trident.jpg',
+ N'Dung lượng: 32GB (2x16GB) | Chuẩn: DDR5 | Bus: 6000MHz | Độ trễ: CL36 | Tản nhiệt: Nhôm phay xước Silver kèm thanh LED RGB | Hỗ trợ: Intel XMP 3.0',
+ N'Dòng RAM DDR5 flagship G.SKILL Trident Z5 RGB thiết kế sang trọng, xung nhịp cao cho các dàn PC Gaming và Workstation.',
+ 1, 0, 41, N'Đang kinh doanh'),
+
+(N'MODE2724', N'Màn Hình Đồ Họa Dell UltraSharp U2724D (27 inch | 2K QHD | IPS Black | 120Hz | 98% DCI-P3)',
+ 7, N'Dell', 12490000, 10990000, 12, 36, N'./anh pc/mon_dell_u2724d.jpg',
+ N'Kích thước: 27 inch | Độ phân giải: QHD (2560x1440) | Tấm nền: IPS Black tương phản 2000:1 | Tần số quét: 120Hz | Màu sắc: 100% sRGB, 98% DCI-P3 | Chứng nhận: TÜV Eye Comfort 5 sao',
+ N'Màn hình đồ họa Dell UltraSharp U2724D thế hệ mới nâng cấp tần số quét 120Hz và tấm nền IPS Black cho độ sâu màu ấn tượng.',
+ 3, 0, 19, N'Đang kinh doanh'),
+
+(N'MOAO24G4', N'Màn Hình Gaming AOC 24G4 (24 inch | Full HD | Fast IPS | 180Hz | 0.5ms | Adaptive Sync)',
+ 7, N'AOC', 3990000, 3290000, 22, 36, N'./anh pc/mon_aoc_24g4.jpg',
+ N'Kích thước: 23.8 inch | Độ phân giải: Full HD (1920x1080) | Tấm nền: Fast IPS | Tần số quét: 180Hz | Phản hồi: 0.5ms MPRT / 1ms GtG | Chân đế: Công thái học xoay 90 độ',
+ N'Màn hình gaming quốc dân AOC 24G4 tần số quét 180Hz và tốc độ phản hồi 0.5ms siêu mượt cho game FPS.',
+ 2, 1, 64, N'Đang kinh doanh'),
+
+(N'KBKC0201', N'Bàn Phím Cơ Không Dây Keychron K2 Pro QMK/VIA RGB (Layout 75% | Hot-Swap | Keycap PBT)',
+ 8, N'Keychron', 2590000, 2190000, 18, 12, N'./anh pc/kb_keychron_k2.jpg',
+ N'Layout: 75% (84 phím) | Kết nối: Bluetooth 5.1 (3 thiết bị) & USB-C | Switch: Keychron K Pro Hot-swappable | Keycap: Double-shot PBT OSA | Hỗ trợ: QMK/VIA, Windows & macOS',
+ N'Bàn phím cơ Keychron K2 Pro hỗ trợ lập trình phím QMK/VIA và lót foam tiêu âm sẵn, gõ êm mượt trên cả Windows lẫn Mac.',
+ 2, 0, 38, N'Đang kinh doanh'),
+
+(N'MSLG0202', N'Chuột Gaming Không Dây Logitech G Pro X Superlight 2 (60g | Cảm Biến HERO 2 32.000 DPI | USB-C)',
+ 8, N'Logitech', 3790000, 3390000, 15, 24, N'./anh pc/mouse_logitech_superlight2.jpg',
+ N'Trọng lượng: 60g siêu nhẹ | Cảm biến: HERO 2 (tới 32.000 DPI) | Switch: Lightforce Hybrid Optical-Mechanical | Kết nối: Lightspeed Wireless | Pin: Lên tới 95 giờ (Sạc USB-C)',
+ N'Chuột gaming Esports hàng đầu thế giới Logitech G Pro X Superlight 2 được các tuyển thủ chuyên nghiệp tin dùng.',
+ 2, 1, 47, N'Đang kinh doanh'),
+
+(N'ACUG100W', N'Củ Sạc Nhanh UGREEN Nexode 100W GaN 4 Cổng (3x USB-C, 1x USB-A | Sạc Laptop, MacBook, Điện Thoại)',
+ 9, N'UGREEN', 1290000, 890000, 40, 18, N'./anh pc/acc_ugreen_gan100w.jpg',
+ N'Công suất tối đa: 100W | Công nghệ: GaN II mát mẻ nhỏ gọn | Cổng sạc: 3x USB-C PD 3.0 + 1x USB-A QC 3.0 | Tương thích: MacBook Pro/Air, Laptop Type-C, iPhone, iPad',
+ N'Củ sạc UGREEN Nexode 100W GaN sạc cùng lúc 4 thiết bị, thay thế hoàn toàn cục sạc laptop cồng kềnh.',
+ 1, 1, 73, N'Đang kinh doanh'),
+
+(N'ACBL1560', N'Balo Gaming ASUS ROG Ranger BP2800 35L (Chống Nước | Đựng Laptop 18 Inch | Thiết Kế Chuẩn Gaming)',
+ 9, N'ASUS', 2490000, 1990000, 16, 12, N'./anh pc/acc_balo_asus_rog.jpg',
+ N'Dung tích: 35 Lít | Tương thích: Laptop Gaming lên tới 18 inch | Chất liệu: Polyester 1260D chống thấm nước | Ngăn chứa: Ngăn chống sốc dày dặn, nhiều ngăn phụ kiện',
+ N'Balo ASUS ROG Ranger BP2800 không gian rộng rãi 35L bảo vệ an toàn laptop gaming và đầy đủ gear khi di chuyển.',
+ 1, 0, 22, N'Đang kinh doanh'),
+
+(N'AUDL0201', N'Tai Nghe Gaming Logitech G Pro X 7.1 Surround (Micro Blue VO!CE | Đệm Tai Memory Foam)',
+ 10, N'Logitech', 2990000, 2490000, 20, 24, N'./anh pc/headset_logitech_gpro.jpg',
+ N'Driver: PRO-G 50mm | Âm thanh: DTS Headphone:X 2.0 7.1 Surround | Micro: Công nghệ lọc âm Blue VO!CE tháo rời | Khung: Nhôm & Thép | Kết nối: USB Sound Card & Jack 3.5mm',
+ N'Tai nghe Logitech G Pro X mang lại âm thanh định vị bước chân chuẩn xác và giọng nói trong trẻo chuẩn phòng thu.',
+ 2, 0, 35, N'Đang kinh doanh'),
+
+(N'AUDL0202', N'Loa Vi Tính Bluetooth Logitech Z407 2.1 (Công Suất 80W | Loa Siêu Trầm | Núm Xoay Điều Khiển Không Dây)',
+ 10, N'Logitech', 2490000, 1990000, 14, 24, N'./anh pc/speaker_logitech_z407.jpg',
+ N'Hệ thống: 2.1 (2 loa vệ tinh + 1 Subwoofer) | Công suất đỉnh: 80W (40W RMS) | Kết nối: Bluetooth 5.0, USB, Jack 3.5mm | Điều khiển: Núm xoay không dây tiện lợi',
+ N'Loa Logitech Z407 âm trầm sâu lắng mạnh mẽ, loa vệ tinh đặt đứng hoặc nằm ngang linh hoạt trên bàn làm việc.',
+ 1, 0, 26, N'Đang kinh doanh'),
+
+(N'COOL0201', N'Tản Nhiệt Nước AIO DeepCool LS720 SE 360mm ARGB (Bơm Thế Hệ 4 | Gương Vô Cực | 3 Fan 120mm)',
+ 11, N'DeepCool', 2790000, 2390000, 15, 36, N'./anh pc/aio_deepcool_ls720.jpg',
+ N'Kích thước Radiator: 360mm (3x 120mm Fan ARGB) | Tốc độ bơm: 3100 RPM | Công nghệ: Chống rò rỉ Anti-Leak | Socket hỗ trợ: Intel LGA1700/1200 & AMD AM5/AM4',
+ N'Tản nhiệt nước AIO 360mm DeepCool LS720 SE mặt gương vô cực tuyệt đẹp, cân tốt các CPU i7/i9 và Ryzen 9.',
+ 2, 0, 24, N'Đang kinh doanh'),
+
+(N'COOL0202', N'Tản Nhiệt Khí Cao Cấp Noctua NH-D15 Chromax.Black (Tháp Đôi | 2 Quạt 140mm PWM | Siêu Êm)',
+ 11, N'Noctua', 3190000, 2890000, 10, 72, N'./anh pc/cooler_noctua_nhd15.jpg',
+ N'Thiết kế: Dual Tower 6 ống đồng | Quạt đi kèm: 2x Noctua NF-A15 HS-PWM Chromax.Black 140mm | Độ ồn tối đa: 24.6 dB(A) | Bảo hành: 6 năm',
+ N'Huyền thoại tản nhiệt khí Noctua NH-D15 phiên bản đen toàn tập Chromax.Black, hiệu năng ngang ngửa tản nước AIO và siêu bền bỉ.',
+ 1, 0, 17, N'Đang kinh doanh'),
+
+(N'NETW0201', N'Router Wi-Fi 6 TP-Link Archer AX55 Chuẩn AX3000 (4 Ăng-ten | Hỗ Trợ EasyMesh & USB 3.0)',
+ 12, N'TP-Link', 1890000, 1490000, 28, 24, N'./anh pc/router_tplink_ax55.jpg',
+ N'Chuẩn Wi-Fi: Wi-Fi 6 AX3000 (2402 Mbps 5GHz + 574 Mbps 2.4GHz) | Công nghệ: OFDMA, MU-MIMO, Beamforming, EasyMesh | Cổng: 1 WAN + 4 LAN Gigabit + 1 USB 3.0',
+ N'TP-Link Archer AX55 băng tần kép tốc độ cao, giảm độ trễ tối đa khi chơi game online và xem phim 4K.',
+ 1, 1, 49, N'Đang kinh doanh'),
+
+(N'NETW0202', N'Camera IP Wifi EZVIZ C6N 2K 4MP Xoay 360 Độ (Theo Dõi Chuyển Động | Đàm Thoại 2 Chiều)',
+ 12, N'EZVIZ', 790000, 549000, 45, 24, N'./anh pc/cam_ezviz_c6n.jpg',
+ N'Độ phân giải: 2K (2560x1440) 4MP | Góc quay: Ngang 340 độ, dọc 55 độ | Hồng ngoại ban đêm: Smart IR 10m | Tính năng: Smart Tracking, Đàm thoại 2 chiều, Chế độ ngủ riêng tư',
+ N'Camera an ninh trong nhà EZVIZ C6N 2K sắc nét, cài đặt dễ dàng qua điện thoại và hỗ trợ lưu thẻ nhớ tới 256GB.',
+ 1, 1, 82, N'Đang kinh doanh'),
+
+(N'CONS0201', N'Máy Chơi Game Nintendo Switch V2 Neon Blue/Red (Màn Hình 6.2 inch | Hỗ Trợ Xuất TV Full HD)',
+ 13, N'Nintendo', 7990000, 6890000, 12, 12, N'./anh pc/console_nintendo_oled.jpg',
+ N'Màn hình: 6.2 inch cảm ứng HD | Bộ nhớ trong: 32GB (Hỗ trợ microSD) | Chế độ chơi: Cầm tay Handheld, Tabletop & TV Docked | Tay cầm: 2x Joy-Con Neon Blue/Red',
+ N'Máy chơi game gia đình Nintendo Switch V2 với kho game độc quyền Mario, Zelda, Pokémon cực hấp dẫn.',
+ 2, 0, 31, N'Đang kinh doanh'),
+
+(N'WATS0074', N'Đồng Hồ Thông Minh Samsung Galaxy Watch 7 44mm Bluetooth (Chip 3nm | Kính Sapphire | GPS Kép)',
+ 14, N'Samsung', 8490000, 7290000, 16, 12, N'./anh pc/watch_samsung_7.jpg',
+ N'Kích thước: 44mm | Màn hình: Super AMOLED kính Sapphire | Chip: Exynos W1000 3nm | Cảm biến: BioActive (Nhịp tim, ECG, SpO2, BIA) | GPS: Băng tần kép | Chống nước: 5ATM + IP68',
+ N'Samsung Galaxy Watch 7 44mm tích hợp Galaxy AI phân tích giấc ngủ và chỉ số năng lượng mỗi ngày.',
+ 2, 1, 29, N'Đang kinh doanh'),
+
+(N'WATH0056', N'Đồng Hồ Thông Minh Huawei Watch GT 5 46mm (Dây Da Nâu | Viền Thép 316L | Pin 14 Ngày)',
+ 14, N'Huawei', 5990000, 5290000, 14, 12, N'./anh pc/watch_huawei_gt5.jpg',
+ N'Kích thước: 46mm | Màn hình: AMOLED 1.43 inch | Chất liệu: Thép không gỉ 316L | Cảm biến: TruSense đo nhịp tim, SpO2, Stress | Pin: Lên tới 14 ngày | Tương thích: Android & iOS',
+ N'Huawei Watch GT 5 46mm thiết kế bát giác nam tính lịch lãm với dây da sang trọng và thời lượng pin lên đến 2 tuần.',
+ 2, 0, 23, N'Đang kinh doanh');
 
 -- ============================================================================
 -- KHUYẾN MÃI & MÃ GIẢM GIÁ (UC13, UC16)

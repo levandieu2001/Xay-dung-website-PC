@@ -74,7 +74,7 @@ namespace PCMComputer
 
             if (!string.IsNullOrWhiteSpace(voucherCode))
             {
-                VoucherCheckResult vRes = DbHelper.ValidateVoucher(voucherCode.Trim(), subTotal);
+                VoucherCheckResult vRes = DbHelper.ValidateVoucher(voucherCode.Trim(), subTotal, items);
                 if (!vRes.IsValid)
                 {
                     errorCode = "INVALID_VOUCHER";

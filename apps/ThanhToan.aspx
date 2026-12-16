@@ -8,6 +8,7 @@
     protected UserInfo CurrentUser = null;
     protected List<CartItem> CartItems = new List<CartItem>();
     protected List<PromotionInfo> ActiveVouchers = new List<PromotionInfo>();
+    protected List<ShippingAddressInfo> SavedAddresses = new List<ShippingAddressInfo>();
 
     protected string ReceiverName = "";
     protected string ReceiverPhone = "";
@@ -51,6 +52,7 @@
         CartItems = SecurityHelper.GetCart();
         SubTotal = SecurityHelper.GetCartSubTotal();
         ActiveVouchers = DbHelper.GetAllPromotions(true);
+        SavedAddresses = DbHelper.GetUserAddresses(CurrentUser.UserId);
 
         OrderController controller = new OrderController();
 
@@ -63,6 +65,28 @@
                 ReceiverName = defaultProfile.FullName;
                 ReceiverPhone = defaultProfile.Phone;
                 ShippingAddress = defaultProfile.Address;
+            }
+
+            // Tự động tìm & áp dụng mã khuyến mãi hợp lệ có mức giảm cao nhất cho đơn hàng hiện tại
+            if (CartItems != null && CartItems.Count > 0 && SubTotal > 0)
+            {
+                VoucherCheckResult bestRes = null;
+                for (int i = 0; i < ActiveVouchers.Count; i++)
+                {
+                    VoucherCheckResult cand = DbHelper.ValidateVoucher(ActiveVouchers[i].VoucherCode, SubTotal, CartItems);
+                    if (cand.IsValid && (bestRes == null || cand.DiscountAmount > bestRes.DiscountAmount))
+                    {
+                        bestRes = cand;
+                    }
+                }
+                if (bestRes != null && bestRes.Promotion != null)
+                {
+                    VoucherCodeInput = bestRes.Promotion.VoucherCode;
+                    IsVoucherValid = true;
+                    DiscountAmount = bestRes.DiscountAmount;
+                    VoucherMessage = string.Format("Tự động áp dụng mã tốt nhất '{0}' — Tiết kiệm {1}!",
+                        bestRes.Promotion.VoucherCode, SecurityHelper.FormatCurrency(bestRes.DiscountAmount));
+                }
             }
         }
         else
@@ -79,7 +103,7 @@
             // Kiểm tra mã giảm giá nếu khách hàng có nhập (UC16)
             if (!string.IsNullOrEmpty(VoucherCodeInput))
             {
-                VoucherCheckResult vRes = DbHelper.ValidateVoucher(VoucherCodeInput, SubTotal);
+                VoucherCheckResult vRes = DbHelper.ValidateVoucher(VoucherCodeInput, SubTotal, CartItems);
                 IsVoucherValid = vRes.IsValid;
                 VoucherMessage = vRes.Message;
                 if (vRes.IsValid)
@@ -190,6 +214,39 @@
                                 <i class="fa-solid fa-address-card"></i> 1. THÔNG TIN NGƯỜI NHẬN HÀNG
                             </h3>
 
+                            <% if (SavedAddresses.Count > 0) { %>
+                                <div class="form-group" style="background:#eef2ff; border:1px solid #c7d2fe; border-radius:8px; padding:10px 12px;">
+                                    <label style="color:#3730a3; display:flex; justify-content:space-between; align-items:center;">
+                                        <span><i class="fa-solid fa-location-dot"></i> Chọn nhanh từ Sổ địa chỉ</span>
+                                        <a href="HoSo.aspx?tab=addresses" style="font-size:12px; color:#4f46e5;">Quản lý địa chỉ &rarr;</a>
+                                    </label>
+                                    <select id="savedAddressPicker" class="form-control" style="margin-top:6px;" onchange="applySavedAddress(this);">
+                                        <% for (int ai = 0; ai < SavedAddresses.Count; ai++) {
+                                               ShippingAddressInfo sa = SavedAddresses[ai]; %>
+                                            <option value="<%= sa.AddressId %>"
+                                                    data-name="<%= HttpUtility.HtmlAttributeEncode(sa.ReceiverName) %>"
+                                                    data-phone="<%= HttpUtility.HtmlAttributeEncode(sa.Phone) %>"
+                                                    data-full="<%= HttpUtility.HtmlAttributeEncode(sa.FullAddress) %>"
+                                                    <%= (sa.IsDefault ? "selected='selected'" : "") %>>
+                                                <%= (sa.IsDefault ? "[Mặc định] " : "") %><%= HttpUtility.HtmlEncode(sa.ReceiverName) %> (<%= HttpUtility.HtmlEncode(sa.Phone) %>) - <%= HttpUtility.HtmlEncode(sa.FullAddress) %>
+                                            </option>
+                                        <% } %>
+                                    </select>
+                                    <script>
+                                        function applySavedAddress(sel) {
+                                            var opt = sel.options[sel.selectedIndex];
+                                            if (!opt) return;
+                                            var n = document.querySelector('input[name="ReceiverName"]');
+                                            var p = document.querySelector('input[name="ReceiverPhone"]');
+                                            var a = document.querySelector('input[name="ShippingAddress"]');
+                                            if (n) n.value = opt.getAttribute('data-name') || '';
+                                            if (p) p.value = opt.getAttribute('data-phone') || '';
+                                            if (a) a.value = opt.getAttribute('data-full') || '';
+                                        }
+                                    </script>
+                                </div>
+                            <% } %>
+
                             <div class="form-group">
                                 <label>Họ và tên người nhận <span style="color:red;">*</span></label>
                                 <input type="text" name="ReceiverName" class="form-control"
@@ -256,7 +313,7 @@
                             <!-- Khung Áp dụng mã khuyến mãi (UC16) -->
                             <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:14px; margin-bottom:16px;">
                                 <label style="display:block; font-weight:700; font-size:13px; color:#3D52BF; margin-bottom:8px;">
-                                    <i class="fa-solid fa-ticket"></i> MÃ GIẢM GIÁ / KHUYẾN MÃI (UC16):
+                                    <i class="fa-solid fa-ticket"></i> MÃ GIẢM GIÁ / KHUYẾN MÃI:
                                 </label>
                                 <div style="display:flex; gap:8px;">
                                     <input type="text" id="VoucherCodeInput" name="VoucherCodeInput" class="form-control"

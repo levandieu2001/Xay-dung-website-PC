@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 48" width="240" height="48" fill="none">
+  <defs>
+    <linearGradient id="pcmBadgeGrad" x1="0" y1="4" x2="40" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EF4444" />
+      <stop offset="100%" stop-color="#CB1C21" />
+    </linearGradient>
+  </defs>
+
+  <!-- Biểu tượng chip + chữ P tối giản -->
+  <rect x="2" y="4" width="40" height="40" rx="10" fill="url(#pcmBadgeGrad)" />
+  <rect x="2" y="4" width="40" height="40" rx="10" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1.2" />
+
+  <rect x="10.5" y="12.5" width="23" height="23" rx="5" stroke="#FFFFFF" stroke-width="2.2" />
+  <path d="M17 8V12.5M27 8V12.5M17 35.5V40M27 35.5V40M6 19H10.5M6 29H10.5M33.5 19H38M33.5 29H38"
+        stroke="#FEF08A" stroke-width="2" stroke-linecap="round" />
+
+  <path d="M17.5 30V18H23.8C26 18 27.5 19.4 27.5 21.5C27.5 23.6 26 25 23.8 25H17.5"
+        stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="26.5" cy="29.5" r="1.7" fill="#FEF08A" />
+
+  <!-- Tên thương hiệu -->
+  <text x="52" y="25" fill="#FFFFFF" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="19" font-weight="800" letter-spacing="0.8">
+    PCM <tspan fill="#E0E7FF" font-weight="600">COMPUTER</tspan>
+  </text>
+
+  <!-- Slogan nhỏ -->
+  <text x="52.5" y="39" fill="#FEF08A" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.9">
+    PC &amp; LINH KIỆN GAMING
+  </text>
+</svg>

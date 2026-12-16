@@ -59,7 +59,7 @@
     <div class="container">
         <div class="auth-box">
             <h1 class="pcm-page-title" style="display:block; text-align:center;">
-                <i class="fa-solid fa-right-to-bracket"></i> ĐĂNG NHẬP HỆ THỐNG (UC02)
+                <i class="fa-solid fa-right-to-bracket"></i> ĐĂNG NHẬP HỆ THỐNG
             </h1>
 
             <% if (!string.IsNullOrEmpty(SuccessMessage)) { %>
@@ -93,7 +93,7 @@
 
             <div style="text-align:center; margin-top:16px; font-size:14px; color:#475569;">
                 Bạn chưa có tài khoản khách hàng?
-                <a href="DangKy.aspx" style="color:#CB1C21; font-weight:700; text-decoration:underline;">Đăng ký tài khoản mới (UC01)</a>
+                <a href="DangKy.aspx" style="color:#CB1C21; font-weight:700; text-decoration:underline;">Đăng ký tài khoản mới</a>
             </div>
 
             <div style="margin-top:24px; padding:14px; background:#f8fafc; border:1px dashed #94a3b8; border-radius:8px; font-size:13px;">

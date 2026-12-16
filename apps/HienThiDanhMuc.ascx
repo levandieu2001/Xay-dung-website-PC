@@ -239,6 +239,21 @@
                     <i class="fa-solid fa-rotate-left"></i> Đặt lại
                 </a>
             </div>
+
+            <!-- Thanh so sánh 2 sản phẩm nằm gọn trong khung lọc -->
+            <div id="compareBar" class="compare-bar" style="display:none;">
+                <div class="compare-bar-inner">
+                    <div class="compare-slots" id="compareSlots"></div>
+                    <div class="compare-actions">
+                        <button type="button" id="compareNowBtn" class="compare-btn-go" onclick="goToComparePage();" disabled="disabled">
+                            <i class="fa-solid fa-scale-balanced"></i> So sánh ngay (<span id="compareCountLabel">0</span>/2)
+                        </button>
+                        <button type="button" class="compare-btn-clear" onclick="clearCompareList();" title="Xóa danh sách so sánh">
+                            <i class="fa-solid fa-trash-can"></i> Xóa
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <% if (HasSearchOrFilter) { %>

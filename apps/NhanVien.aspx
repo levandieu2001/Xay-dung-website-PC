@@ -141,7 +141,7 @@
                             <i class="fa-solid fa-headset"></i> PHÂN HỆ NGHIỆP VỤ BÁN HÀNG - NHÂN VIÊN (STAFF)
                         </h1>
                         <p style="font-size:13px; color:#64748b;">
-                            Xin chào <strong><%= HttpUtility.HtmlEncode(CurrentUser.FullName) %></strong> (Vai trò: <strong><%= CurrentUser.Role %></strong>) &mdash; Tiếp nhận xử lý đơn hàng (UC11) &amp; Kiểm tra tồn kho, cập nhật thông tin sản phẩm (UC09).
+                            Xin chào <strong><%= HttpUtility.HtmlEncode(CurrentUser.FullName) %></strong> (Vai trò: <strong><%= CurrentUser.Role %></strong>) &mdash; Tiếp nhận xử lý đơn hàng &amp; Kiểm tra tồn kho, cập nhật thông tin sản phẩm.
                         </p>
                     </div>
                     <div style="display:flex; gap:8px;">
@@ -170,7 +170,7 @@
                 <!-- Thanh chuyển Tab nghiệp vụ Staff -->
                 <div class="portal-tabs">
                     <a href="NhanVien.aspx?tab=orders" class="portal-tab <%= (ActiveTab == "orders" ? "active" : "") %>">
-                        <i class="fa-solid fa-truck-ramp-box"></i> 1. Tiếp Nhận &amp; Xử Lý Đơn Hàng (UC11) (<%= OrdersList.Count %>)
+                        <i class="fa-solid fa-truck-ramp-box"></i> 1. Tiếp Nhận &amp; Xử Lý Đơn Hàng (<%= OrdersList.Count %>)
                     </a>
                     <a href="NhanVien.aspx?tab=inventory" class="portal-tab <%= (ActiveTab == "inventory" ? "active" : "") %>">
                         <i class="fa-solid fa-boxes-stacked"></i> 2. Kiểm Tra Tồn Kho &amp; Cập Nhật Sản Phẩm (UC09 - Staff)

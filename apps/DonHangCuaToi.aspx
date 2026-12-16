@@ -64,12 +64,12 @@
             <div class="breadcrumb">
                 <a href="TrangChu.aspx"><i class="fa-solid fa-house"></i> Trang chủ</a> /
                 <a href="HoSo.aspx">Tài khoản</a> /
-                <span>Đơn hàng của tôi (UC08)</span>
+                <span>Đơn hàng của tôi</span>
             </div>
 
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:14px;">
                 <h1 class="pcm-page-title" style="margin-bottom:0;">
-                    <i class="fa-solid fa-clipboard-list"></i> LỊCH SỬ MUA HÀNG &amp; THEO DÕI ĐƠN HÀNG (UC08)
+                    <i class="fa-solid fa-clipboard-list"></i> LỊCH SỬ MUA HÀNG &amp; THEO DÕI ĐƠN HÀNG
                 </h1>
                 <a href="SanPham.aspx" class="btn-pcm btn-pcm-outline">
                     <i class="fa-solid fa-bag-shopping"></i> Đặt thêm đơn mới
@@ -194,9 +194,21 @@
                                    bool canCancel = (o.OrderStatus == "Chờ xác nhận" || o.OrderStatus == "Đang chờ vận chuyển"); %>
                                 <tr>
                                     <td>
-                                        <strong style="color:#3D52BF; font-size:12px; font-family:'Consolas',monospace;"><%= HttpUtility.HtmlEncode(o.OrderCode) %></strong>
-                                        <div style="font-size:11px; color:#64748b; margin-top:3px;">
-                                            <i class="fa-regular fa-clock" style="color:#3D52BF; font-size:10px;"></i> <%= o.CreatedAt.ToString("dd/MM/yyyy HH:mm") %>
+                                        <div style="display:flex; align-items:center; gap:9px;">
+                                            <% if (o.Details != null && o.Details.Count > 0) { %>
+                                                <div style="position:relative; width:48px; height:48px; flex-shrink:0; border:1px solid #e2e8f0; border-radius:8px; background:#fff; padding:2px;">
+                                                    <img src="<%= HttpUtility.HtmlAttributeEncode(o.Details[0].ImageUrl) %>" alt="" style="width:100%; height:100%; object-fit:contain; display:block;" />
+                                                    <% if (o.Details.Count > 1) { %>
+                                                        <span style="position:absolute; right:-4px; bottom:-4px; background:#4f46e5; color:#fff; font-size:10px; font-weight:800; padding:1px 5px; border-radius:999px; border:1.5px solid #fff;">+<%= (o.Details.Count - 1) %></span>
+                                                    <% } %>
+                                                </div>
+                                            <% } %>
+                                            <div style="min-width:0;">
+                                                <strong style="color:#3D52BF; font-size:12px; font-family:'Consolas',monospace; display:block; overflow:hidden; text-overflow:ellipsis;"><%= HttpUtility.HtmlEncode(o.OrderCode) %></strong>
+                                                <div style="font-size:11px; color:#64748b; margin-top:3px;">
+                                                    <i class="fa-regular fa-clock" style="color:#3D52BF; font-size:10px;"></i> <%= o.CreatedAt.ToString("dd/MM/yyyy HH:mm") %>
+                                                </div>
+                                            </div>
                                         </div>
                                     </td>
                                     <td>

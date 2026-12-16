@@ -100,6 +100,7 @@ namespace PCMComputer
         public DateTime EndDate { get; set; }
         public string Description { get; set; }
         public bool IsActive { get; set; }
+        public string RequiredProductIds { get; set; } // Danh sách ID sản phẩm chỉ định cho COMBO (VD: "8,20")
 
         public int RemainingUses
         {
@@ -234,5 +235,30 @@ namespace PCMComputer
         public int Count { get; set; }
         public decimal TotalAmount { get; set; }
         public string ColorHex { get; set; }
+    }
+
+    [Serializable]
+    public class ShippingAddressInfo
+    {
+        public int AddressId { get; set; }
+        public int UserId { get; set; }
+        public string ReceiverName { get; set; }
+        public string Phone { get; set; }
+        public string Province { get; set; }
+        public string Ward { get; set; }
+        public string StreetDetail { get; set; }
+        public bool IsDefault { get; set; }
+
+        public string FullAddress
+        {
+            get
+            {
+                List<string> parts = new List<string>();
+                if (!string.IsNullOrWhiteSpace(StreetDetail)) parts.Add(StreetDetail.Trim());
+                if (!string.IsNullOrWhiteSpace(Ward)) parts.Add(Ward.Trim());
+                if (!string.IsNullOrWhiteSpace(Province)) parts.Add(Province.Trim());
+                return string.Join(", ", parts.ToArray());
+            }
+        }
     }
 }

@@ -294,12 +294,32 @@
             pr.EndDate = eDate;
             pr.Description = (Request.Form["PromoDesc"] ?? "").Trim();
             pr.IsActive = Request.Form["PromoActive"] != "0";
+            string[] comboProds = Request.Form.GetValues("PromoComboProducts");
+            pr.RequiredProductIds = (pr.DiscountType == "COMBO" && comboProds != null) ? string.Join(",", comboProds) : "";
 
             string err;
             if (DbHelper.SavePromotion(pr, out err))
             {
                 AlertCss = "pcm-alert-success";
                 AlertMessage = "Đã lưu chương trình khuyến mãi (" + pr.VoucherCode + ") thành công!";
+            }
+            else
+            {
+                AlertCss = "pcm-alert-error";
+                AlertMessage = err;
+            }
+        }
+        // 9. Xóa chương trình khuyến mãi
+        else if (action == "delete_promotion")
+        {
+            ActiveTab = "promotions";
+            int prid = 0;
+            int.TryParse(Request.Form["adminTargetId"], out prid);
+            string err;
+            if (DbHelper.DeletePromotion(prid, out err))
+            {
+                AlertCss = "pcm-alert-success";
+                AlertMessage = "Đã xóa chương trình khuyến mãi thành công!";
             }
             else
             {
@@ -506,22 +526,22 @@
                 <!-- 6 Tab chức năng Quản trị viên (UC09 -> UC14) -->
                 <div class="portal-tabs">
                     <a href="QuanTri.aspx?tab=stats" class="portal-tab <%= (ActiveTab == "stats" ? "active" : "") %>">
-                        <i class="fa-solid fa-chart-line"></i> 1. Thống Kê Doanh Thu (UC14)
+                        <i class="fa-solid fa-chart-line"></i> 1. Thống Kê Doanh Thu
                     </a>
                     <a href="QuanTri.aspx?tab=products" class="portal-tab <%= (ActiveTab == "products" ? "active" : "") %>">
-                        <i class="fa-solid fa-laptop"></i> 2. Quản Lý Sản Phẩm (UC09) (<%= AllProducts.Count %>)
+                        <i class="fa-solid fa-laptop"></i> 2. Quản Lý Sản Phẩm (<%= AllProducts.Count %>)
                     </a>
                     <a href="QuanTri.aspx?tab=categories" class="portal-tab <%= (ActiveTab == "categories" ? "active" : "") %>">
-                        <i class="fa-solid fa-folder-tree"></i> 3. Quản Lý Danh Mục (UC10) (<%= AllCategories.Count %>)
+                        <i class="fa-solid fa-folder-tree"></i> 3. Quản Lý Danh Mục (<%= AllCategories.Count %>)
                     </a>
                     <a href="QuanTri.aspx?tab=orders" class="portal-tab <%= (ActiveTab == "orders" ? "active" : "") %>">
-                        <i class="fa-solid fa-receipt"></i> 4. Quản Lý Đơn Hàng (UC11) (<%= AllOrders.Count %>)
+                        <i class="fa-solid fa-receipt"></i> 4. Quản Lý Đơn Hàng (<%= AllOrders.Count %>)
                     </a>
                     <a href="QuanTri.aspx?tab=users" class="portal-tab <%= (ActiveTab == "users" ? "active" : "") %>">
-                        <i class="fa-solid fa-users-gear"></i> 5. Tài Khoản &amp; Phân Quyền (UC12) (<%= AllUsers.Count %>)
+                        <i class="fa-solid fa-users-gear"></i> 5. Tài Khoản &amp; Phân Quyền (<%= AllUsers.Count %>)
                     </a>
                     <a href="QuanTri.aspx?tab=promotions" class="portal-tab <%= (ActiveTab == "promotions" ? "active" : "") %>">
-                        <i class="fa-solid fa-tags"></i> 6. Quản Lý Khuyến Mãi (UC13) (<%= AllPromotions.Count %>)
+                        <i class="fa-solid fa-tags"></i> 6. Quản Lý Khuyến Mãi (<%= AllPromotions.Count %>)
                     </a>
                 </div>
 
@@ -1041,7 +1061,7 @@
                     <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:20px; margin-bottom:24px;">
                         <h3 style="color:#3D52BF; font-size:17px; margin-bottom:14px;">
                             <i class="fa-solid fa-circle-plus"></i>
-                            <%= (EditProd != null ? ("CHỈNH SỬA SẢN PHẨM: " + HttpUtility.HtmlEncode(EditProd.ProductCode)) : "THÊM MÁY TÍNH / LINH KIỆN MỚI (UC09)") %>
+                            <%= (EditProd != null ? ("CHỈNH SỬA SẢN PHẨM: " + HttpUtility.HtmlEncode(EditProd.ProductCode)) : "THÊM MÁY TÍNH / LINH KIỆN MỚI") %>
                         </h3>
 
                         <input type="hidden" name="ProdId" value="<%= (EditProd != null ? EditProd.ProductId : 0) %>" />
@@ -1141,20 +1161,20 @@
                         </div>
                     </div>
 
-                    <div style="width:100%; overflow:hidden;">
+                    <div style="width:100%; overflow-x:auto;">
                         <table class="pcm-table" style="width:100%; table-layout:fixed;">
                             <thead>
                                 <tr>
                                     <th style="width:4%;">ID</th>
                                     <th style="width:6%;">Hình</th>
                                     <th style="width:9%;">Mã SP</th>
-                                    <th style="width:28%;">Tên Sản Phẩm</th>
+                                    <th style="width:24%;">Tên Sản Phẩm</th>
                                     <th style="width:11%;">Danh Mục</th>
                                     <th style="width:11%;">Giá Bán</th>
                                     <th style="width:7%;">Tồn Kho</th>
                                     <th style="width:7%;">Đã Bán</th>
                                     <th style="width:8%;">Trạng Thái</th>
-                                    <th style="width:9%; text-align:center;">Thao Tác</th>
+                                    <th style="width:13%; min-width:135px; text-align:center;">Thao Tác</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1177,13 +1197,15 @@
                                             <% } %>
                                         </td>
                                         <td style="text-align:center; white-space:nowrap;">
-                                            <a href="QuanTri.aspx?tab=products&editProd=<%= p.ProductId %>" class="btn-pcm btn-pcm-outline" style="height:30px; padding:0 10px; font-size:12px;">
-                                                <i class="fa-solid fa-pen"></i> Sửa
-                                            </a>
-                                            <button type="submit" class="btn-pcm btn-pcm-danger" style="height:30px; padding:0 10px; font-size:12px;"
-                                                    onclick="if(confirm('Xác nhận xóa sản phẩm <%= p.ProductCode %>? (Lưu ý UC09: Nếu sản phẩm đã phát sinh trong đơn hàng, hệ thống sẽ chuyển sang trạng thái Ngừng kinh doanh)')){document.getElementById('adminAction').value='delete_product';document.getElementById('adminTargetId').value='<%= p.ProductId %>';return true;}return false;">
-                                                <i class="fa-solid fa-trash"></i> Xóa
-                                            </button>
+                                            <div style="display:inline-flex; gap:5px; align-items:center; justify-content:center;">
+                                                <a href="QuanTri.aspx?tab=products&editProd=<%= p.ProductId %>" class="btn-pcm btn-pcm-outline" style="height:30px; padding:0 8px; font-size:12px;">
+                                                    <i class="fa-solid fa-pen"></i> Sửa
+                                                </a>
+                                                <button type="submit" class="btn-pcm btn-pcm-danger" style="height:30px; padding:0 8px; font-size:12px;"
+                                                        onclick="if(confirm('Xác nhận xóa sản phẩm <%= p.ProductCode %>? (Lưu ý UC09: Nếu sản phẩm đã phát sinh trong đơn hàng, hệ thống sẽ chuyển sang trạng thái Ngừng kinh doanh)')){document.getElementById('adminAction').value='delete_product';document.getElementById('adminTargetId').value='<%= p.ProductId %>';return true;}return false;">
+                                                    <i class="fa-solid fa-trash"></i> Xóa
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 <% } %>
@@ -1196,7 +1218,7 @@
                     <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:20px; margin-bottom:24px;">
                         <h3 style="color:#3D52BF; font-size:17px; margin-bottom:14px;">
                             <i class="fa-solid fa-folder-plus"></i>
-                            <%= (EditCat != null ? ("CHỈNH SỬA DANH MỤC: " + HttpUtility.HtmlEncode(EditCat.CategoryName)) : "THÊM DANH MỤC SẢN PHẨM MỚI (UC10)") %>
+                            <%= (EditCat != null ? ("CHỈNH SỬA DANH MỤC: " + HttpUtility.HtmlEncode(EditCat.CategoryName)) : "THÊM DANH MỤC SẢN PHẨM MỚI") %>
                         </h3>
 
                         <input type="hidden" name="CatId" value="<%= (EditCat != null ? EditCat.CategoryId : 0) %>" />
@@ -1398,9 +1420,31 @@
                 
                 <% } else if (ActiveTab == "users") { %>
                     <!-- ==================== TAB 5: QUẢN LÝ TÀI KHOẢN & PHÂN QUYỀN (UC12) ==================== -->
+                    <%
+                        string roleGroup = (Request.QueryString["roleGroup"] ?? "staff").Trim().ToLower();
+                        if (roleGroup != "customer") roleGroup = "staff";
+                        List<UserInfo> staffList = new List<UserInfo>();
+                        List<UserInfo> customerList = new List<UserInfo>();
+                        for (int ui = 0; ui < AllUsers.Count; ui++)
+                        {
+                            if (AllUsers[ui].Role == "Customer") customerList.Add(AllUsers[ui]);
+                            else staffList.Add(AllUsers[ui]);
+                        }
+                        List<UserInfo> displayUsers = (roleGroup == "customer") ? customerList : staffList;
+                    %>
+
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
+                        <a href="QuanTri.aspx?tab=users&roleGroup=staff" class="btn-pcm <%= (roleGroup == "staff" ? "btn-pcm-primary" : "btn-pcm-outline") %>">
+                            <i class="fa-solid fa-user-tie"></i> Nhân viên &amp; Quản trị (<%= staffList.Count %>)
+                        </a>
+                        <a href="QuanTri.aspx?tab=users&roleGroup=customer" class="btn-pcm <%= (roleGroup == "customer" ? "btn-pcm-primary" : "btn-pcm-outline") %>">
+                            <i class="fa-solid fa-users"></i> Khách hàng (<%= customerList.Count %>)
+                        </a>
+                    </div>
+
                     <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:20px; margin-bottom:24px;">
                         <h3 style="color:#3D52BF; font-size:17px; margin-bottom:14px;">
-                            <i class="fa-solid fa-user-plus"></i> TẠO TÀI KHOẢN NHÂN VIÊN / NGƯỜI DÙNG MỚI (UC12)
+                            <i class="fa-solid fa-user-plus"></i> <%= (roleGroup == "customer" ? "TẠO TÀI KHOẢN KHÁCH HÀNG MỚI" : "TẠO TÀI KHOẢN NHÂN VIÊN / QUẢN TRỊ MỚI") %>
                         </h3>
                         <div style="display:flex; gap:12px; flex-wrap:wrap;">
                             <div class="form-group" style="width:160px;">
@@ -1426,9 +1470,9 @@
                             <div class="form-group" style="width:150px;">
                                 <label>Vai trò *</label>
                                 <select name="NewRole" class="form-control">
-                                    <option value="Staff">Staff (Nhân viên)</option>
+                                    <option value="Staff" <%= (roleGroup == "staff" ? "selected='selected'" : "") %>>Staff (Nhân viên)</option>
                                     <option value="Admin">Admin (Quản trị)</option>
-                                    <option value="Customer">Customer (Khách)</option>
+                                    <option value="Customer" <%= (roleGroup == "customer" ? "selected='selected'" : "") %>>Customer (Khách)</option>
                                 </select>
                             </div>
                         </div>
@@ -1447,12 +1491,12 @@
                                 <th>Email &amp; SĐT</th>
                                 <th>Vai trò hiện tại</th>
                                 <th>Trạng thái</th>
-                                <th style="width:320px;">Phân quyền &amp; Khóa / Mở khóa (UC12)</th>
+                                <th style="width:320px;">Phân quyền &amp; Khóa / Mở khóa</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <% for (int i = 0; i < AllUsers.Count; i++) {
-                                   UserInfo u = AllUsers[i]; %>
+                            <% for (int i = 0; i < displayUsers.Count; i++) {
+                                   UserInfo u = displayUsers[i]; %>
                                 <tr>
                                     <td><%= u.UserId %></td>
                                     <td><strong><%= HttpUtility.HtmlEncode(u.Username) %></strong></td>
@@ -1500,7 +1544,7 @@
                     <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:20px; margin-bottom:24px;">
                         <h3 style="color:#3D52BF; font-size:17px; margin-bottom:14px;">
                             <i class="fa-solid fa-ticket"></i>
-                            <%= (EditPromo != null ? ("CHỈNH SỬA MÃ KHUYẾN MÃI: " + HttpUtility.HtmlEncode(EditPromo.VoucherCode)) : "THÊM CHƯƠNG TRÌNH KHUYẾN MÃI / MÃ GIẢM GIÁ (UC13)") %>
+                            <%= (EditPromo != null ? ("CHỈNH SỬA MÃ KHUYẾN MÃI: " + HttpUtility.HtmlEncode(EditPromo.VoucherCode)) : "THÊM CHƯƠNG TRÌNH KHUYẾN MÃI / MÃ GIẢM GIÁ") %>
                         </h3>
 
                         <input type="hidden" name="PromoId" value="<%= (EditPromo != null ? EditPromo.PromotionId : 0) %>" />
@@ -1518,11 +1562,12 @@
                                        value="<%= HttpUtility.HtmlAttributeEncode(EditPromo != null ? EditPromo.VoucherCode : "") %>"
                                        placeholder="VD: BUILDPC1M" />
                             </div>
-                            <div class="form-group" style="width:160px;">
+                            <div class="form-group" style="width:200px;">
                                 <label>Loại giảm giá *</label>
-                                <select name="PromoType" class="form-control">
+                                <select name="PromoType" id="promoTypeSelect" class="form-control" onchange="toggleComboProductsBox();">
                                     <option value="AMOUNT" <%= (EditPromo != null && EditPromo.DiscountType == "AMOUNT" ? "selected='selected'" : "") %>>Số tiền (VNĐ)</option>
                                     <option value="PERCENT" <%= (EditPromo != null && EditPromo.DiscountType == "PERCENT" ? "selected='selected'" : "") %>>Phần trăm (%)</option>
+                                    <option value="COMBO" <%= (EditPromo != null && EditPromo.DiscountType == "COMBO" ? "selected='selected'" : "") %>>Combo (Mua X+Y+Z chỉ định)</option>
                                 </select>
                             </div>
                             <div class="form-group" style="width:150px;">
@@ -1572,6 +1617,36 @@
                             </div>
                         </div>
 
+                        <div id="comboProductsBox" style="display:<%= (EditPromo != null && EditPromo.DiscountType == "COMBO" ? "block" : "none") %>; background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:12px; margin-bottom:14px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                                <strong style="color:#3D52BF; font-size:13.5px;">
+                                    <i class="fa-solid fa-boxes-packing"></i> Chọn các sản phẩm chỉ định cho Combo (từ 2 sản phẩm X, Y, Z trở lên):
+                                </strong>
+                                <input type="text" id="comboProdFilter" placeholder="Tìm nhanh tên hoặc mã SP..." class="form-control" style="width:240px; height:32px; font-size:12.5px;" onkeyup="filterComboProds(this.value);" />
+                            </div>
+                            <div id="comboProdList" style="max-height:190px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:6px;">
+                                <%
+                                    List<string> selectedComboIds = new List<string>();
+                                    if (EditPromo != null && !string.IsNullOrWhiteSpace(EditPromo.RequiredProductIds))
+                                    {
+                                        string[] spParts = EditPromo.RequiredProductIds.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                                        for (int spIdx = 0; spIdx < spParts.Length; spIdx++) selectedComboIds.Add(spParts[spIdx].Trim());
+                                    }
+                                    for (int pi = 0; pi < AllProducts.Count; pi++) {
+                                        ProductInfo cp = AllProducts[pi];
+                                        bool isChk = selectedComboIds.Contains(cp.ProductId.ToString());
+                                %>
+                                    <label class="combo-prod-item" data-search="<%= HttpUtility.HtmlAttributeEncode((cp.ProductCode + " " + cp.ProductName).ToLower()) %>"
+                                           style="display:flex; align-items:center; gap:6px; padding:5px 8px; border:1px solid #e2e8f0; border-radius:6px; font-size:12px; cursor:pointer; background:#f8fafc;">
+                                        <input type="checkbox" name="PromoComboProducts" value="<%= cp.ProductId %>" <%= (isChk ? "checked='checked'" : "") %> />
+                                        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="<%= HttpUtility.HtmlAttributeEncode(cp.ProductName) %>">
+                                            <b>[<%= HttpUtility.HtmlEncode(cp.ProductCode) %>]</b> <%= HttpUtility.HtmlEncode(cp.ProductName) %>
+                                        </span>
+                                    </label>
+                                <% } %>
+                            </div>
+                        </div>
+
                         <div style="display:flex; gap:10px;">
                             <button type="submit" class="btn-pcm btn-pcm-primary"
                                     onclick="document.getElementById('adminAction').value='save_promotion';">
@@ -1604,6 +1679,9 @@
                                     <td><strong style="color:#CB1C21; font-size:15px;"><%= HttpUtility.HtmlEncode(pr.VoucherCode) %></strong></td>
                                     <td>
                                         <strong><%= HttpUtility.HtmlEncode(pr.PromotionName) %></strong>
+                                        <% if (pr.DiscountType == "COMBO" && !string.IsNullOrWhiteSpace(pr.RequiredProductIds)) { %>
+                                            <span style="background:#eef2ff; color:#4338ca; padding:2px 7px; border-radius:6px; font-size:11px; font-weight:700; margin-left:4px;">Combo ID: <%= HttpUtility.HtmlEncode(pr.RequiredProductIds) %></span>
+                                        <% } %>
                                         <div style="font-size:12px; color:#64748b;"><%= HttpUtility.HtmlEncode(pr.Description) %></div>
                                     </td>
                                     <td style="font-weight:700; color:#3D52BF;">
@@ -1623,15 +1701,38 @@
                                             <span style="background:#dcfce7;color:#166534;padding:3px 8px;border-radius:10px;font-size:12px;font-weight:700;">Đang hiệu lực</span>
                                         <% } %>
                                     </td>
-                                    <td>
-                                        <a href="QuanTri.aspx?tab=promotions&editPromo=<%= pr.PromotionId %>" class="btn-pcm btn-pcm-outline" style="height:30px; padding:0 10px; font-size:12px;">
-                                            <i class="fa-solid fa-pen"></i> Sửa
-                                        </a>
+                                    <td style="white-space:nowrap;">
+                                        <div style="display:inline-flex; gap:5px; align-items:center;">
+                                            <a href="QuanTri.aspx?tab=promotions&editPromo=<%= pr.PromotionId %>" class="btn-pcm btn-pcm-outline" style="height:30px; padding:0 8px; font-size:12px;">
+                                                <i class="fa-solid fa-pen"></i> Sửa
+                                            </a>
+                                            <button type="submit" class="btn-pcm btn-pcm-danger" style="height:30px; padding:0 8px; font-size:12px;"
+                                                    onclick="if(confirm('Xác nhận xóa mã khuyến mãi <%= HttpUtility.JavaScriptStringEncode(pr.VoucherCode) %>?')){document.getElementById('adminAction').value='delete_promotion';document.getElementById('adminTargetId').value='<%= pr.PromotionId %>';return true;}return false;">
+                                                <i class="fa-solid fa-trash"></i> Xóa
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             <% } %>
                         </tbody>
                     </table>
+                    <script>
+                        function toggleComboProductsBox() {
+                            var sel = document.getElementById('promoTypeSelect');
+                            var box = document.getElementById('comboProductsBox');
+                            if (sel && box) {
+                                box.style.display = (sel.value === 'COMBO') ? 'block' : 'none';
+                            }
+                        }
+                        function filterComboProds(q) {
+                            var kw = (q || '').toLowerCase().trim();
+                            var items = document.querySelectorAll('#comboProdList .combo-prod-item');
+                            for (var i = 0; i < items.length; i++) {
+                                var s = items[i].getAttribute('data-search') || '';
+                                items[i].style.display = (kw === '' || s.indexOf(kw) !== -1) ? 'flex' : 'none';
+                            }
+                        }
+                    </script>
                 <% } %>
             <% } %>
         </div>
