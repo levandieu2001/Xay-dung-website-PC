@@ -37,7 +37,12 @@
             if (int.TryParse(Request.QueryString["buyId"], out buyId) && buyId > 0)
             {
                 string addMsg;
-                SecurityHelper.AddToCart(buyId, 1, out addMsg);
+                if (SecurityHelper.AddToCart(buyId, 1, out addMsg))
+                {
+                    Response.Redirect("ThanhToan.aspx");
+                    return;
+                }
+                OrderAlertMessage = addMsg;
             }
         }
 
@@ -51,6 +56,11 @@
 
         CartItems = SecurityHelper.GetCart();
         SubTotal = SecurityHelper.GetCartSubTotal();
+        string cartVersion = CurrentUser.UserId + "|";
+        foreach (CartItem item in CartItems)
+            cartVersion += item.ProductId + ":" + item.Quantity + ":" + item.UnitPrice + "|";
+        bool changed = IsPostBack && (string)ViewState["CheckoutCart"] != cartVersion;
+        ViewState["CheckoutCart"] = cartVersion;
         ActiveVouchers = DbHelper.GetAllPromotions(true);
         SavedAddresses = DbHelper.GetUserAddresses(CurrentUser.UserId);
 
@@ -65,6 +75,13 @@
                 ReceiverName = defaultProfile.FullName;
                 ReceiverPhone = defaultProfile.Phone;
                 ShippingAddress = defaultProfile.Address;
+            }
+
+            if (SavedAddresses.Count > 0 && SavedAddresses[0].IsDefault)
+            {
+                ReceiverName = SavedAddresses[0].ReceiverName;
+                ReceiverPhone = SavedAddresses[0].Phone;
+                ShippingAddress = SavedAddresses[0].FullAddress;
             }
 
             // Tự động tìm & áp dụng mã khuyến mãi hợp lệ có mức giảm cao nhất cho đơn hàng hiện tại
@@ -120,7 +137,11 @@
             if (action == "submit_order")
             {
                 // Nếu khách có nhập mã khuyến mãi nhưng mã không hợp lệ thì dừng lại báo lỗi trước
-                if (!string.IsNullOrEmpty(VoucherCodeInput) && !IsVoucherValid)
+                if (changed)
+                {
+                    OrderAlertMessage = "Giỏ hàng vừa thay đổi. Hãy kiểm tra lại sản phẩm và tổng tiền trước khi xác nhận.";
+                }
+                else if (!string.IsNullOrEmpty(VoucherCodeInput) && !IsVoucherValid)
                 {
                     OrderAlertMessage = VoucherMessage + " (Vui lòng xóa hoặc nhập mã khuyến mãi hợp lệ trước khi đặt hàng)";
                 }
@@ -141,6 +162,7 @@
                     OrderResult res = controller.submitOrder(dto);
                     if (res.IsSuccess)
                     {
+                        if (PaymentMethod=="QR") { Response.Redirect("ThanhToanQR.aspx?id="+res.OrderId); return; }
                         IsOrderSuccess = true;
                         CreatedOrderCode = res.OrderCode;
                         OrderAlertMessage = res.Message;
@@ -272,6 +294,7 @@
                                 <label>Phương thức thanh toán <span style="color:red;">*</span></label>
                                 <select name="PaymentMethod" class="form-control">
                                     <option value="COD - Thanh toán khi nhận hàng">Thanh toán tiền mặt khi nhận hàng (COD - Kiểm tra hàng trước khi thanh toán)</option>
+                                    <% if(Ops.CanPay()){ %><option value="QR" <%= PaymentMethod=="QR"?"selected":"" %>>Chuyển khoản QR · Tự động xác nhận qua SePay</option><% } %>
                                 </select>
                             </div>
 
@@ -337,7 +360,7 @@
                                     <% for (int i = 0; i < ActiveVouchers.Count; i++) {
                                            PromotionInfo v = ActiveVouchers[i]; %>
                                         <a href="javascript:void(0);"
-                                           onclick="document.getElementById('VoucherCodeInput').value='<%= v.VoucherCode %>'; document.getElementById('checkoutAction').value='apply_voucher'; document.getElementById('mainForm').submit();"
+                                           onclick="document.getElementById('VoucherCodeInput').value='<%= HttpUtility.HtmlAttributeEncode(HttpUtility.JavaScriptStringEncode(v.VoucherCode)) %>'; document.getElementById('checkoutAction').value='apply_voucher'; document.getElementById('mainForm').submit();"
                                            style="display:inline-block; background:#e0e7ff; color:#3D52BF; font-weight:700; padding:2px 8px; border-radius:4px; margin:2px;">
                                             <%= HttpUtility.HtmlEncode(v.VoucherCode) %>
                                         </a>

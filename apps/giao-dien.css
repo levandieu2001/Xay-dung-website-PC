@@ -2064,6 +2064,15 @@ footer {
     background: #f8fafc;
 }
 
+/* Promotion status badges stay on one line */
+.pcm-table td.promo-status,
+.pcm-table td.promo-status span {
+    white-space: nowrap;
+}
+.pcm-table td.promo-status {
+    min-width: 118px;
+}
+
 /* Auth & Forms (UC01, UC02, UC07, UC15) */
 .auth-box {
     max-width: 520px;

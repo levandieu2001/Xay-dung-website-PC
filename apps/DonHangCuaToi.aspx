@@ -86,6 +86,7 @@
             <input type="hidden" id="orderAction" name="orderAction" value="" />
             <input type="hidden" id="targetOrderId" name="targetOrderId" value="0" />
 
+            <div class="ph-nav"><a href="VanHanh.aspx?tab=don">Bảo hành &amp; đổi trả</a><a href="VanHanh.aspx?tab=thich">Sản phẩm yêu thích</a></div>
             <% if (SelectedOrderDetail != null) { %>
                 <!-- Khung xem chi tiết một đơn hàng và tiến độ xử lý -->
                 <div style="background:#f8fafc; border:2px solid #3D52BF; border-radius:10px; padding:20px; margin-bottom:25px;">
@@ -100,7 +101,7 @@
                             </div>
                         </div>
                         <div style="display:flex; align-items:center; gap:10px;">
-                            <%= UiHelper.RenderOrderStatusBadge(SelectedOrderDetail.OrderStatus) %>
+                            <%=Ops.Links(SelectedOrderDetail)%> <%= UiHelper.RenderOrderStatusBadge(SelectedOrderDetail.OrderStatus) %>
                             <a href="DonHangCuaToi.aspx" class="btn-pcm btn-pcm-outline" style="height:32px; font-size:12px;">Đóng chi tiết</a>
                         </div>
                     </div>
@@ -150,6 +151,8 @@
                         </tbody>
                     </table>
 
+                    <% if(SelectedOrderDetail.UserId==CurrentUser.UserId && SelectedOrderDetail.OrderStatus=="Đã giao"){ %>
+                    <div class="ph-nav"><a href="VanHanh.aspx?tab=don&amp;id=<%=SelectedOrderDetail.OrderId%>">Xem bảo hành hoặc yêu cầu đổi trả</a></div><% } %>
                     <% if (SelectedOrderDetail.History.Count > 0) { %>
                         <div style="font-size:13px;">
                             <strong><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử tiến độ đơn hàng:</strong>
@@ -191,7 +194,7 @@
                         <tbody>
                             <% for (int i = 0; i < UserOrders.Count; i++) {
                                    OrderInfo o = UserOrders[i];
-                                   bool canCancel = (o.OrderStatus == "Chờ xác nhận" || o.OrderStatus == "Đang chờ vận chuyển"); %>
+                                   bool canCancel = !o.QrPaid && (o.OrderStatus == "Chờ xác nhận" || o.OrderStatus == "Đang chờ vận chuyển"); %>
                                 <tr>
                                     <td>
                                         <div style="display:flex; align-items:center; gap:9px;">
@@ -204,7 +207,7 @@
                                                 </div>
                                             <% } %>
                                             <div style="min-width:0;">
-                                                <strong style="color:#3D52BF; font-size:12px; font-family:'Consolas',monospace; display:block; overflow:hidden; text-overflow:ellipsis;"><%= HttpUtility.HtmlEncode(o.OrderCode) %></strong>
+                                                <strong style="color:#3D52BF; font-size:12px; font-family:'Consolas',monospace; display:block; overflow:hidden; text-overflow:ellipsis;"><%= HttpUtility.HtmlEncode(o.OrderCode) %></strong><%=Ops.Links(o)%>
                                                 <div style="font-size:11px; color:#64748b; margin-top:3px;">
                                                     <i class="fa-regular fa-clock" style="color:#3D52BF; font-size:10px;"></i> <%= o.CreatedAt.ToString("dd/MM/yyyy HH:mm") %>
                                                 </div>

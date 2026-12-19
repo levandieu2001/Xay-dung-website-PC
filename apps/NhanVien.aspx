@@ -73,16 +73,21 @@
                 int pid = 0;
                 int.TryParse(Request.Form["EditProductId"], out pid);
                 decimal price = 0;
-                decimal.TryParse(Request.Form["EditPrice"], out price);
                 int stock = 0;
-                int.TryParse(Request.Form["EditStock"], out stock);
                 int war = 24;
-                int.TryParse(Request.Form["EditWarranty"], out war);
                 string specs = Request.Form["EditSpecs"] ?? "";
                 string desc = Request.Form["EditDesc"] ?? "";
 
                 string err;
-                if (DbHelper.StaffUpdateProduct(pid, price, stock, war, specs, desc, out err))
+                int original;
+                if (!int.TryParse(Request.Form["OriginalStock"], out original) ||
+                    !decimal.TryParse(Request.Form["EditPrice"], out price) || !int.TryParse(Request.Form["EditStock"], out stock) ||
+                    !int.TryParse(Request.Form["EditWarranty"], out war) || war < 1)
+                {
+                    IsAlertSuccess = false;
+                    AlertMessage = "Kiểm tra lại giá, tồn kho và thời gian bảo hành.";
+                }
+                else if (DbHelper.StaffUpdateProduct(pid, price, stock, war, specs, desc, original, out err))
                 {
                     IsAlertSuccess = true;
                     AlertMessage = "Nhân viên đã cập nhật thông tin và đối chiếu số lượng tồn kho sản phẩm thành công!";
@@ -156,6 +161,15 @@
                     </div>
                 </div>
 
+                <div class="ph-nav">
+                    <a href="VanHanh.aspx?tab=kho"><i class="fa-solid fa-boxes-stacked"></i>Kho hàng</a>
+                    <a href="VanHanh.aspx?tab=seri">Serial</a>
+                    <a href="VanHanh.aspx?tab=bh">Bảo hành</a>
+                    <a href="VanHanh.aspx?tab=tra">Đổi trả</a>
+                    <a href="VanHanh.aspx?tab=lienhe">Yêu cầu liên hệ</a>
+                    <a href="VanHanh.aspx?tab=qr">Đối soát QR</a>
+                    <% if(SecurityHelper.IsAdmin()){ %><a href="VanHanh.aspx?tab=xuat"><i class="fa-solid fa-file-excel"></i>Báo cáo &amp; sao lưu</a><% } %>
+                </div>
                 <% if (!string.IsNullOrEmpty(AlertMessage)) { %>
                     <div class="pcm-alert <%= (IsAlertSuccess ? "pcm-alert-success" : "pcm-alert-error") %>">
                         <i class="fa-solid <%= (IsAlertSuccess ? "fa-circle-check" : "fa-triangle-exclamation") %>"></i>
@@ -248,7 +262,7 @@
                                        OrderInfo o = OrdersList[i]; %>
                                     <tr>
                                         <td>
-                                            <span class="order-code-tag"><%= HttpUtility.HtmlEncode(o.OrderCode) %></span>
+                                            <span class="order-code-tag"><%= HttpUtility.HtmlEncode(o.OrderCode) %></span><%=Ops.Links(o)%>
                                             <div style="font-size:11px; color:#64748b; margin-top:4px;">
                                                 <i class="fa-regular fa-clock" style="color:#3D52BF; font-size:10px;"></i> <%= o.CreatedAt.ToString("dd/MM/yyyy") %>
                                                 <span style="color:#94a3b8;"><%= o.CreatedAt.ToString("HH:mm") %></span>
@@ -336,6 +350,7 @@
                                 <a href="NhanVien.aspx?tab=inventory" class="btn-pcm btn-pcm-outline" style="height:32px; font-size:12px;">Đóng</a>
                             </div>
 
+                            <input type="hidden" name="OriginalStock" value="<%= EditingProduct.StockQuantity %>" />
                             <input type="hidden" name="EditProductId" value="<%= EditingProduct.ProductId %>" />
 
                             <div style="display:flex; gap:16px; flex-wrap:wrap;">

@@ -63,10 +63,17 @@
             if (cartAction == "update" && targetId > 0)
             {
                 int newQty = 1;
-                int.TryParse(Request.Form["qty_" + targetId], out newQty);
-                string msg;
-                IsAlertSuccess = SecurityHelper.UpdateCartQuantity(targetId, newQty, out msg);
-                AlertMessage = msg;
+                if (!int.TryParse(Request.Form["qty_" + targetId], out newQty) || newQty < 1)
+                {
+                    IsAlertSuccess = false;
+                    AlertMessage = "Vui lòng nhập số lượng hợp lệ từ 1 trở lên.";
+                }
+                else
+                {
+                    string msg;
+                    IsAlertSuccess = SecurityHelper.UpdateCartQuantity(targetId, newQty, out msg);
+                    AlertMessage = msg;
+                }
             }
             else if (cartAction == "remove" && targetId > 0)
             {

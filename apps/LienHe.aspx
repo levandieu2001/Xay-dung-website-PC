@@ -38,6 +38,10 @@
                 IsAlertSuccess = false;
                 AlertMessage = "Vui lòng nhập đầy đủ Họ và tên, Số điện thoại, Email và Nội dung cần hỗ trợ!";
             }
+            else if (FullName.Length > 100 || Email.Length > 100 || TitleText.Length > 200 || !SecurityHelper.IsPhoneValid(Phone))
+            {
+                AlertMessage = "Kiểm tra số điện thoại, họ tên (tối đa 100 ký tự), email (100) và tiêu đề (200).";
+            }
             else if (!Email.Contains("@") || !Email.Contains("."))
             {
                 IsAlertSuccess = false;

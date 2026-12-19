@@ -36,10 +36,10 @@
             <div class="left">
                 <% for (int i = 0; i < SidebarCategories.Count; i++) {
                        CategoryInfo c = SidebarCategories[i];
-                       string link = !string.IsNullOrEmpty(c.PageUrl) ? c.PageUrl : ("SanPham.aspx?catId=" + c.CategoryId); %>
+                       string link = !string.IsNullOrEmpty(c.PageUrl) && !string.Equals(c.PageUrl, "SanPham.aspx", StringComparison.OrdinalIgnoreCase) ? c.PageUrl : ("SanPham.aspx?catId=" + c.CategoryId); %>
                     <ul>
-                        <li><a href="<%= link %>"><img src="<%= HttpUtility.HtmlAttributeEncode(c.IconPath) %>" alt=""></a></li>
-                        <li><a href="<%= link %>"><%= HttpUtility.HtmlEncode(c.CategoryName) %></a></li>
+                        <li><a href="<%= HttpUtility.HtmlAttributeEncode(link) %>"><img src="<%= HttpUtility.HtmlAttributeEncode(c.IconPath) %>" alt=""></a></li>
+                        <li><a href="<%= HttpUtility.HtmlAttributeEncode(link) %>"><%= HttpUtility.HtmlEncode(c.CategoryName) %></a></li>
                     </ul>
                 <% } %>
             </div>
@@ -47,22 +47,20 @@
             <div class="mid">
                 <div class="mid-top1">
                     <div class="img-all">
-                        <img src="./HinhAnh/sale.jpg?v=orig" alt="" class="active">
-                        <img src="./HinhAnh/sale2.jpg?v=orig" alt="">
-                        <img src="./HinhAnh/sale3.jpg?v=orig" alt="">
-                        <img src="./HinhAnh/sale4.jpg?v=orig" alt="">
-                        <img src="./HinhAnh/sale5.jpg?v=orig" alt="">
-                        <img src="./HinhAnh/sale6.jpg?v=orig" alt="">
-                        <img src="./HinhAnh/sale7.jpg?v=orig" alt="">
-                        <img src="./HinhAnh/sale8.jpg?v=orig" alt="">
-                        <img src="./HinhAnh/sale9.jpg?v=orig" alt="">
-                        <img src="./HinhAnh/sale10.jpg?v=orig" alt="">
+                        <img src="./HinhAnh/sale.webp?v=20261219" alt="PHANTOM – Sale Giáng sinh, rinh deal đỉnh" class="active">
+                        <img src="./HinhAnh/sale22.webp?v=20261219" alt="PHANTOM – Ưu đãi PC, laptop và máy in cho doanh nghiệp">
+                        <img src="./HinhAnh/sale33.webp?v=20261219" alt="PHANTOM – Quà tặng theo giá trị đơn hàng">
+                        <img src="./HinhAnh/sale44.webp?v=20261219" alt="Laptop gaming Acer Nitro V 15 ProPanel">
+                        <img src="./HinhAnh/sale55.webp?v=20261219" alt="Ưu đãi phụ kiện gaming ASUS ROG">
+                        <img src="./HinhAnh/sale66.webp?v=20261219" alt="PHANTOM – Ưu đãi lắp PC và màn hình MSI">
+                        <img src="./HinhAnh/sale7.webp?v=20261219" alt="Laptop AMD Ryzen chạy Windows 11 và Microsoft 365">
+                        <img src="./HinhAnh/sale88.webp?v=20261219" alt="Tuần lễ Mini Predator Fest dành cho laptop gaming">
+                        <img src="./HinhAnh/sale99.webp?v=20261219" alt="Cuộc thi Flex Your PC cùng MSI">
                     </div>
                 </div>
                 <div class="mid-top2">
                     <div class="dots">
                         <span class="dot active"></span>
-                        <span class="dot"></span>
                         <span class="dot"></span>
                         <span class="dot"></span>
                         <span class="dot"></span>

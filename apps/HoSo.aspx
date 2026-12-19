@@ -115,7 +115,13 @@
                 ActiveTab = "addresses";
                 int aid = 0;
                 int.TryParse(Request.Form["addrTargetId"], out aid);
-                DbHelper.SetDefaultAddress(aid, CurrentUser.UserId);
+                if (!DbHelper.SetDefaultAddress(aid, CurrentUser.UserId))
+                {
+                    IsAlertSuccess = false;
+                    AlertMessage = "Địa chỉ không còn tồn tại. Vui lòng tải lại danh sách.";
+                    UserAddresses = DbHelper.GetUserAddresses(CurrentUser.UserId);
+                    return;
+                }
                 CurrentUser = DbHelper.GetUserById(CurrentUser.UserId);
                 SecurityHelper.SetCurrentUser(CurrentUser);
                 IsAlertSuccess = true;
@@ -126,7 +132,13 @@
                 ActiveTab = "addresses";
                 int aid = 0;
                 int.TryParse(Request.Form["addrTargetId"], out aid);
-                DbHelper.DeleteUserAddress(aid, CurrentUser.UserId);
+                if (!DbHelper.DeleteUserAddress(aid, CurrentUser.UserId))
+                {
+                    IsAlertSuccess = false;
+                    AlertMessage = "Địa chỉ không còn tồn tại. Vui lòng tải lại danh sách.";
+                    UserAddresses = DbHelper.GetUserAddresses(CurrentUser.UserId);
+                    return;
+                }
                 CurrentUser = DbHelper.GetUserById(CurrentUser.UserId);
                 SecurityHelper.SetCurrentUser(CurrentUser);
                 IsAlertSuccess = true;
@@ -217,7 +229,7 @@
 
                         <div style="display:flex; gap:12px; flex-wrap:wrap;">
                             <div class="form-group" style="flex:1; min-width:200px;">
-                                <label>Tỉnh / Thành phố (API Việt Nam) <span style="color:red;">*</span></label>
+                                <label>Tỉnh / Thành phố <span style="color:red;">*</span></label>
                                 <select id="addrProvinceSelect" name="AddrProvince" class="form-control"
                                         data-selected="<%= HttpUtility.HtmlAttributeEncode(EditAddress != null ? EditAddress.Province : "") %>">
                                     <option value="">-- Đang tải danh sách Tỉnh/Thành... --</option>
@@ -232,6 +244,7 @@
                             </div>
                         </div>
 
+                        <button type="button" id="manualAddress" class="btn-pcm btn-pcm-outline" style="margin-bottom:12px;">Nhập tỉnh, phường thủ công</button>
                         <div class="form-group">
                             <label>Số nhà, tên đường / hẻm <span style="color:red;">*</span></label>
                             <input type="text" name="AddrStreet" class="form-control"
@@ -321,53 +334,58 @@
                         var preProv = provSel.getAttribute("data-selected") || "";
                         var preWard = wardSel.getAttribute("data-selected") || "";
 
-                        function loadWards(provCode, selectedWardName) {
-                            wardSel.innerHTML = '<option value="">-- Đang tải Phường/Xã... --</option>';
-                            if (!provCode) {
-                                wardSel.innerHTML = '<option value="">-- Chọn Tỉnh/Thành trước --</option>';
-                                return;
-                            }
-                            fetch("https://provinces.open-api.vn/api/v2/p/" + encodeURIComponent(provCode) + "?depth=2")
-                                .then(function (r) { return r.json(); })
-                                .then(function (data) {
-                                    var wards = data && data.wards ? data.wards : [];
-                                    var html = '<option value="">-- Chọn Phường / Xã --</option>';
-                                    for (var i = 0; i < wards.length; i++) {
-                                        var w = wards[i];
-                                        var sel = (selectedWardName && w.name === selectedWardName) ? ' selected="selected"' : '';
-                                        html += '<option value="' + w.name.replace(/"/g, '&quot;') + '"' + sel + '>' + w.name + '</option>';
-                                    }
-                                    wardSel.innerHTML = html;
-                                })
-                                .catch(function () {
-                                    wardSel.innerHTML = '<option value="">-- Không tải được Phường/Xã --</option>';
-                                });
-                        }
-
-                        fetch("https://provinces.open-api.vn/api/v2/?depth=1")
-                            .then(function (r) { return r.json(); })
-                            .then(function (list) {
-                                var html = '<option value="">-- Chọn Tỉnh / Thành phố --</option>';
-                                var matchedCode = "";
-                                for (var i = 0; i < list.length; i++) {
-                                    var p = list[i];
-                                    var isMatch = (preProv && p.name === preProv);
-                                    if (isMatch) matchedCode = p.code;
-                                    html += '<option value="' + p.name.replace(/"/g, '&quot;') + '" data-code="' + p.code + '"' + (isMatch ? ' selected="selected"' : '') + '>' + p.name + '</option>';
-                                }
-                                provSel.innerHTML = html;
-                                if (matchedCode) {
-                                    loadWards(matchedCode, preWard);
-                                }
-                            })
-                            .catch(function () {
-                                provSel.innerHTML = '<option value="">-- Lỗi tải API Tỉnh/Thành --</option>';
+                        var generation = 0;
+                        function manual() {
+                            if (!provSel.parentNode) return;
+                            generation++;
+                            [provSel, wardSel].forEach(function (sel) {
+                                var input = document.createElement("input");
+                                input.className = sel.className;
+                                input.name = sel.name;
+                                input.maxLength = 100;
+                                input.value = sel.value || sel.getAttribute("data-selected") || "";
+                                input.placeholder = "Nhập thủ công";
+                                sel.parentNode.replaceChild(input, sel);
                             });
-
+                        }
+                        function getList(url) {
+                            return fetch(url).then(function (r) {
+                                if (!r.ok) throw Error("Không tải được địa chỉ");
+                                return r.json();
+                            });
+                        }
+                        function loadWards(code, selected) {
+                            var current = ++generation;
+                            wardSel.options.length = 0;
+                            wardSel.add(new Option(code ? "Đang tải..." : "Chọn Tỉnh/Thành trước", ""));
+                            if (!code) return;
+                            getList("https://provinces.open-api.vn/api/v2/p/" + encodeURIComponent(code) + "?depth=2")
+                                .then(function (data) {
+                                    if (current !== generation) return;
+                                    if (!data.wards || !data.wards.length) return manual();
+                                    wardSel.options[0].text = "Chọn Phường / Xã";
+                                    data.wards.forEach(function (w) {
+                                        wardSel.add(new Option(w.name, w.name, false, w.name === selected));
+                                    });
+                                    if (selected && !wardSel.value) manual();
+                                }).catch(function () { if (current === generation) manual(); });
+                        }
+                        document.getElementById("manualAddress").onclick = manual;
+                        getList("https://provinces.open-api.vn/api/v2/?depth=1")
+                            .then(function (list) {
+                                if (!list.length || !provSel.parentNode) return manual();
+                                provSel.options[0].text = "Chọn Tỉnh / Thành phố";
+                                list.forEach(function (p) {
+                                    var opt = new Option(p.name, p.name, false, p.name === preProv);
+                                    opt.setAttribute("data-code", p.code);
+                                    provSel.add(opt);
+                                });
+                                if (preProv && !provSel.value) return manual();
+                                if (preProv) loadWards(provSel.options[provSel.selectedIndex].getAttribute("data-code"), preWard);
+                            }).catch(manual);
                         provSel.addEventListener("change", function () {
-                            var opt = provSel.options[provSel.selectedIndex];
-                            var code = opt ? opt.getAttribute("data-code") : "";
-                            loadWards(code, "");
+                            wardSel.removeAttribute("data-selected");
+                            loadWards(provSel.options[provSel.selectedIndex].getAttribute("data-code"), "");
                         });
                     })();
                 </script>
@@ -406,7 +424,7 @@
 
                         <div class="form-group">
                             <label>Địa chỉ giao hàng mặc định (<a href="HoSo.aspx?tab=addresses" style="color:#4f46e5;">Quản lý nhiều địa chỉ &rarr;</a>)</label>
-                            <input type="text" name="Address" class="form-control"
+                            <input type="text" name="Address" class="form-control" <%= UserAddresses.Count > 0 ? "readonly" : "" %>
                                    value="<%= HttpUtility.HtmlAttributeEncode(CurrentUser.Address) %>" />
                         </div>
 

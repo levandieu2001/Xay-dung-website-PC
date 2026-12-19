@@ -36,7 +36,6 @@ namespace PCMComputer
                 return null;
             }
 
-            string hashed = SecurityHelper.HashPassword(password.Trim());
             using (SqlConnection conn = GetConnection())
             {
                 conn.Open();
@@ -55,9 +54,7 @@ namespace PCMComputer
                         }
 
                         UserInfo user = MapUser(r);
-                        bool matchHash = string.Equals(user.PasswordHash, hashed, StringComparison.OrdinalIgnoreCase);
-                        bool matchPlain = string.Equals(user.PasswordHash, password.Trim(), StringComparison.Ordinal);
-                        if (!matchHash && !matchPlain)
+                        if (!SecurityHelper.VerifyPassword(password.Trim(), user.PasswordHash))
                         {
                             errorMsg = "Thông tin đăng nhập không chính xác.";
                             return null;
@@ -73,6 +70,16 @@ namespace PCMComputer
                     }
                 }
             }
+        }
+
+        private static bool ValidProfile(string username, string fullName, string email, string phone, string address, out string error)
+        {
+            error = "";
+            if (username.Length > 50 || fullName.Length > 100 || email.Length > 100 || (address ?? "").Length > 255)
+                error = "Tên đăng nhập tối đa 50 ký tự, họ tên và email 100 ký tự, địa chỉ 255 ký tự.";
+            else if (!email.Contains("@") || !email.Contains(".") || !SecurityHelper.IsPhoneValid(phone))
+                error = "Email hoặc số điện thoại không hợp lệ.";
+            return error == "";
         }
 
         public static UserInfo RegisterCustomer(string username, string password, string fullName, string email, string phone, string address, out string errorMsg)
@@ -97,6 +104,7 @@ namespace PCMComputer
                 return null;
             }
 
+            if (!ValidProfile(username, fullName, email, phone, address, out errorMsg)) return null;
             using (SqlConnection conn = GetConnection())
             {
                 conn.Open();
@@ -160,22 +168,24 @@ namespace PCMComputer
                 return false;
             }
 
+            if (!ValidProfile("", fullName, email, phone, address, out errorMsg)) return false;
             using (SqlConnection conn = GetConnection())
             {
                 conn.Open();
-                string checkSql = "SELECT COUNT(*) FROM dbo.TAIKHOAN WHERE THU_DIEN_TU = @e AND ID_TAIKHOAN <> @id";
+                string checkSql = "SELECT COUNT(*) FROM dbo.TAIKHOAN WHERE (THU_DIEN_TU = @e OR SO_DIEN_THOAI = @p) AND ID_TAIKHOAN <> @id";
                 using (SqlCommand checkCmd = new SqlCommand(checkSql, conn))
                 {
                     checkCmd.Parameters.AddWithValue("@e", email.Trim());
                     checkCmd.Parameters.AddWithValue("@id", userId);
+                    checkCmd.Parameters.AddWithValue("@p", phone.Trim());
                     if (Convert.ToInt32(checkCmd.ExecuteScalar()) > 0)
                     {
-                        errorMsg = "Email này đã được sử dụng bởi một tài khoản khác.";
+                        errorMsg = "Email hoặc số điện thoại này đã được sử dụng bởi một tài khoản khác.";
                         return false;
                     }
                 }
 
-                string sql = "UPDATE dbo.TAIKHOAN SET HO_TEN = @fn, THU_DIEN_TU = @e, SO_DIEN_THOAI = @ph, DIA_CHI = @ad WHERE ID_TAIKHOAN = @id";
+                string sql = "UPDATE dbo.TAIKHOAN SET HO_TEN = @fn, THU_DIEN_TU = @e, SO_DIEN_THOAI = @ph, DIA_CHI = CASE WHEN EXISTS (SELECT 1 FROM dbo.DIACHIGIAOHANG WHERE ID_TAIKHOAN=@id AND LA_MAC_DINH=1) THEN DIA_CHI ELSE @ad END WHERE ID_TAIKHOAN = @id";
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
                     cmd.Parameters.AddWithValue("@fn", fullName.Trim());
@@ -211,8 +221,7 @@ namespace PCMComputer
                 return false;
             }
 
-            string oldHash = SecurityHelper.HashPassword(oldPassword.Trim());
-            if (!string.Equals(u.PasswordHash, oldHash, StringComparison.OrdinalIgnoreCase))
+            if (!SecurityHelper.VerifyPassword(oldPassword.Trim(), u.PasswordHash))
             {
                 errorMsg = "Mật khẩu hiện tại không chính xác.";
                 return false;
@@ -281,16 +290,18 @@ namespace PCMComputer
                 return false;
             }
 
+            if (!ValidProfile(username, fullName, email, phone, address, out errorMsg)) return false;
             using (SqlConnection conn = GetConnection())
             {
                 conn.Open();
-                using (SqlCommand chk = new SqlCommand("SELECT COUNT(*) FROM dbo.TAIKHOAN WHERE TEN_DANG_NHAP = @u OR THU_DIEN_TU = @e", conn))
+                using (SqlCommand chk = new SqlCommand("SELECT COUNT(*) FROM dbo.TAIKHOAN WHERE TEN_DANG_NHAP = @u OR THU_DIEN_TU = @e OR SO_DIEN_THOAI = @p", conn))
                 {
                     chk.Parameters.AddWithValue("@u", username.Trim());
                     chk.Parameters.AddWithValue("@e", email.Trim());
+                    chk.Parameters.AddWithValue("@p", phone.Trim());
                     if (Convert.ToInt32(chk.ExecuteScalar()) > 0)
                     {
-                        errorMsg = "Tên đăng nhập hoặc Email đã tồn tại trong hệ thống.";
+                        errorMsg = "Tên đăng nhập, email hoặc số điện thoại đã tồn tại trong hệ thống.";
                         return false;
                     }
                 }
@@ -436,6 +447,12 @@ namespace PCMComputer
                 return false;
             }
 
+            if (cat.CategoryName.Length > 100 || (cat.Slug ?? "").Length > 50 || (cat.PageUrl ?? "").Length > 100 ||
+                (cat.IconPath ?? "").Length > 255 || (cat.Description ?? "").Length > 500)
+            {
+                errorMsg = "Tên danh mục tối đa 100 ký tự, slug 50, trang 100, biểu tượng 255 và mô tả 500.";
+                return false;
+            }
             if (string.IsNullOrWhiteSpace(cat.Slug))
             {
                 cat.Slug = "cat-" + DateTime.Now.Ticks.ToString();
@@ -882,12 +899,19 @@ namespace PCMComputer
             return list;
         }
 
-        public static bool AdminSaveProduct(ProductInfo p, out string errorMsg)
+        public static bool AdminSaveProduct(ProductInfo p, int original, out string errorMsg)
         {
             errorMsg = "";
             if (p == null || string.IsNullOrWhiteSpace(p.ProductCode) || string.IsNullOrWhiteSpace(p.ProductName))
             {
                 errorMsg = "Mã sản phẩm và Tên sản phẩm không được để trống.";
+                return false;
+            }
+
+            if (p.ProductCode.Length > 30 || p.ProductName.Length > 250 || (p.Brand ?? "").Length > 50 ||
+                (p.ImageUrl ?? "").Length > 255 || p.CategoryId <= 0 || GetCategoryById(p.CategoryId) == null)
+            {
+                errorMsg = "Hãy chọn danh mục hợp lệ. Mã tối đa 30 ký tự, tên 250, hãng 50 và đường dẫn ảnh 255.";
                 return false;
             }
 
@@ -903,6 +927,7 @@ namespace PCMComputer
             using (SqlConnection conn = GetConnection())
             {
                 conn.Open();
+                Ops.StockContext(conn,null,"Điều chỉnh",SecurityHelper.GetCurrentUser().Username,"Cập nhật thông tin sản phẩm");
                 using (SqlCommand chk = new SqlCommand("SELECT COUNT(*) FROM dbo.SANPHAM WHERE MA_SAN_PHAM = @code AND ID_SANPHAM <> @id", conn))
                 {
                     chk.Parameters.AddWithValue("@code", p.ProductCode.Trim());
@@ -948,7 +973,7 @@ namespace PCMComputer
                                    SET MA_SAN_PHAM = @code, TEN_SAN_PHAM = @name, ID_DANHMUC = @cat, THUONG_HIEU = @brand,
                                        GIA_CU = @oldP, GIA_BAN = @price, SO_LUONG_TON = @stock, SO_THANG_BAO_HANH = @war,
                                        DUONG_DAN_ANH = @img, THONG_SO_KY_THUAT = @spec, MO_TA = @desc, GIA_SOC = @deal, TRANG_THAI = @status
-                                   WHERE ID_SANPHAM = @id";
+                                   WHERE ID_SANPHAM = @id AND SO_LUONG_TON = @original";
                     using (SqlCommand cmd = new SqlCommand(upd, conn))
                     {
                         cmd.Parameters.AddWithValue("@code", p.ProductCode.Trim());
@@ -965,14 +990,27 @@ namespace PCMComputer
                         cmd.Parameters.AddWithValue("@deal", p.IsDeal);
                         cmd.Parameters.AddWithValue("@status", string.IsNullOrWhiteSpace(p.Status) ? "Đang kinh doanh" : p.Status);
                         cmd.Parameters.AddWithValue("@id", p.ProductId);
-                        cmd.ExecuteNonQuery();
+                        cmd.Parameters.AddWithValue("@original", original);
+                        if (!TryStockUpdate(cmd, out errorMsg))
+                        {
+                            if (errorMsg.Length>0) return false;
+                            errorMsg = "Sản phẩm đã bị xóa hoặc số lượng tồn đã thay đổi. Vui lòng kiểm tra lại trước khi lưu.";
+                            return false;
+                        }
                     }
                 }
             }
             return true;
         }
 
-        public static bool StaffUpdateProduct(int productId, decimal price, int stockQuantity, int warrantyMonths, string specifications, string description, out string errorMsg)
+        private static bool TryStockUpdate(SqlCommand cmd, out string error)
+        {
+            error="";
+            try {return cmd.ExecuteNonQuery()==1;}
+            catch(SqlException ex) { if(ex.Number!=51001) throw; error="Hãy xuất serial trong mục Kho hàng trước khi giảm tồn.";return false; }
+        }
+
+        public static bool StaffUpdateProduct(int productId, decimal price, int stockQuantity, int warrantyMonths, string specifications, string description, int original, out string errorMsg)
         {
             errorMsg = "";
             if (price < 0 || stockQuantity < 0)
@@ -984,10 +1022,11 @@ namespace PCMComputer
             using (SqlConnection conn = GetConnection())
             {
                 conn.Open();
+                Ops.StockContext(conn,null,"Điều chỉnh",SecurityHelper.GetCurrentUser().Username,"Cập nhật thông tin sản phẩm");
                 string sql = @"UPDATE dbo.SANPHAM
                                SET GIA_BAN = @price, SO_LUONG_TON = @stock, SO_THANG_BAO_HANH = @war,
                                    THONG_SO_KY_THUAT = @spec, MO_TA = @desc
-                               WHERE ID_SANPHAM = @id";
+                               WHERE ID_SANPHAM = @id AND SO_LUONG_TON = @original";
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
                     cmd.Parameters.AddWithValue("@price", price);
@@ -996,7 +1035,13 @@ namespace PCMComputer
                     cmd.Parameters.AddWithValue("@spec", (specifications ?? "").Trim());
                     cmd.Parameters.AddWithValue("@desc", (description ?? "").Trim());
                     cmd.Parameters.AddWithValue("@id", productId);
-                    cmd.ExecuteNonQuery();
+                    cmd.Parameters.AddWithValue("@original", original);
+                    if (!TryStockUpdate(cmd, out errorMsg))
+                    {
+                        if (errorMsg.Length>0) return false;
+                        errorMsg = "Sản phẩm đã bị xóa hoặc số lượng tồn đã thay đổi. Vui lòng kiểm tra lại trước khi lưu.";
+                        return false;
+                    }
                 }
             }
             return true;
@@ -1011,7 +1056,7 @@ namespace PCMComputer
                 conn.Open();
                 // Ngoại lệ UC09: Nếu sản phẩm đã từng phát sinh trong hóa đơn bán hàng (OrderDetails),
                 // chuyển sang trạng thái 'Ngừng kinh doanh' thay vì xóa cứng để bảo toàn lịch sử đơn hàng.
-                using (SqlCommand chk = new SqlCommand("SELECT COUNT(*) FROM dbo.CHITIETDONHANG WHERE ID_SANPHAM = @id", conn))
+                using (SqlCommand chk = new SqlCommand("SELECT (SELECT COUNT(*) FROM dbo.CHITIETDONHANG WHERE ID_SANPHAM = @id)+(SELECT COUNT(*) FROM dbo.PC_SERIAL WHERE SanPham=@id)", conn))
                 {
                     chk.Parameters.AddWithValue("@id", productId);
                     int orderRefCount = Convert.ToInt32(chk.ExecuteScalar());
@@ -1073,7 +1118,7 @@ namespace PCMComputer
                 conn.Open();
                 string sql = "SELECT * FROM dbo.KHUYENMAI";
                 if (activeOnly)
-                    sql += " WHERE DANG_HOAT_DONG = 1 AND NGAY_KET_THUC >= GETDATE()";
+                    sql += " WHERE DANG_HOAT_DONG = 1 AND NGAY_BAT_DAU <= GETDATE() AND NGAY_KET_THUC >= CAST(GETDATE() AS date) AND SO_LUOT_DA_DUNG < GIOI_HAN_SU_DUNG";
                 sql += " ORDER BY ID_KHUYENMAI DESC";
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
@@ -1093,6 +1138,15 @@ namespace PCMComputer
 
         public static VoucherCheckResult ValidateVoucher(string voucherCode, decimal orderSubTotal, List<CartItem> cartItems)
         {
+            using (SqlConnection conn = GetConnection())
+            {
+                conn.Open();
+                return ValidateVoucher(voucherCode, orderSubTotal, cartItems, conn, null);
+            }
+        }
+
+        internal static VoucherCheckResult ValidateVoucher(string voucherCode, decimal orderSubTotal, List<CartItem> cartItems, SqlConnection conn, SqlTransaction tran)
+        {
             VoucherCheckResult res = new VoucherCheckResult();
             res.IsValid = false;
             res.DiscountAmount = 0;
@@ -1103,118 +1157,114 @@ namespace PCMComputer
                 return res;
             }
 
-            using (SqlConnection conn = GetConnection())
+            string sql = "SELECT TOP 1 * FROM dbo.KHUYENMAI " + (tran == null ? "" : "WITH (UPDLOCK) ") + "WHERE MA_GIAM_GIA = @code";
+            using (SqlCommand cmd = new SqlCommand(sql, conn, tran))
             {
-                conn.Open();
-                string sql = "SELECT TOP 1 * FROM dbo.KHUYENMAI WHERE MA_GIAM_GIA = @code";
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                cmd.Parameters.AddWithValue("@code", voucherCode.Trim().ToUpper());
+                using (SqlDataReader r = cmd.ExecuteReader())
                 {
-                    cmd.Parameters.AddWithValue("@code", voucherCode.Trim().ToUpper());
-                    using (SqlDataReader r = cmd.ExecuteReader())
+                    if (!r.Read())
                     {
-                        if (!r.Read())
-                        {
-                            res.Message = "Mã khuyến mãi không tồn tại trên hệ thống.";
-                            return res;
-                        }
-
-                        PromotionInfo promo = MapPromotion(r);
-                        if (!promo.IsActive)
-                        {
-                            res.Message = "Mã khuyến mãi này đã ngừng áp dụng.";
-                            return res;
-                        }
-
-                        DateTime now = DateTime.Now;
-                        if (now < promo.StartDate)
-                        {
-                            res.Message = string.Format("Mã khuyến mãi chưa tới thời gian áp dụng (Bắt đầu từ {0:dd/MM/yyyy}).", promo.StartDate);
-                            return res;
-                        }
-
-                        if (now > promo.EndDate)
-                        {
-                            res.Message = string.Format("Mã khuyến mãi '{0}' đã hết hạn sử dụng từ ngày {1:dd/MM/yyyy}.", promo.VoucherCode, promo.EndDate);
-                            return res;
-                        }
-
-                        if (promo.UsedCount >= promo.UsageLimit)
-                        {
-                            res.Message = "Mã khuyến mãi đã hết lượt sử dụng.";
-                            return res;
-                        }
-
-                        if (orderSubTotal < promo.MinOrderAmount)
-                        {
-                            res.Message = string.Format("Đơn hàng chưa đạt giá trị tối thiểu {0} để áp dụng mã này.", SecurityHelper.FormatCurrency(promo.MinOrderAmount));
-                            return res;
-                        }
-
-                        if (promo.DiscountType == "COMBO" || !string.IsNullOrWhiteSpace(promo.RequiredProductIds))
-                        {
-                            List<int> reqIds = new List<int>();
-                            if (!string.IsNullOrWhiteSpace(promo.RequiredProductIds))
-                            {
-                                string[] rawIds = promo.RequiredProductIds.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
-                                for (int i = 0; i < rawIds.Length; i++)
-                                {
-                                    int pid = 0;
-                                    if (int.TryParse(rawIds[i].Trim(), out pid) && pid > 0 && !reqIds.Contains(pid))
-                                        reqIds.Add(pid);
-                                }
-                            }
-
-                            if (reqIds.Count > 0)
-                            {
-                                HashSet<int> cartIds = new HashSet<int>();
-                                if (cartItems != null)
-                                {
-                                    for (int i = 0; i < cartItems.Count; i++)
-                                    {
-                                        if (cartItems[i] != null && cartItems[i].Quantity > 0)
-                                            cartIds.Add(cartItems[i].ProductId);
-                                    }
-                                }
-
-                                List<string> missingNames = new List<string>();
-                                for (int i = 0; i < reqIds.Count; i++)
-                                {
-                                    if (!cartIds.Contains(reqIds[i]))
-                                    {
-                                        ProductInfo mp = GetProductById(reqIds[i]);
-                                        missingNames.Add(mp != null ? ("[" + mp.ProductCode + "] " + mp.ProductName) : ("SP #" + reqIds[i]));
-                                    }
-                                }
-
-                                if (missingNames.Count > 0)
-                                {
-                                    res.Message = "Mã combo '" + promo.VoucherCode + "' yêu cầu mua đủ các sản phẩm chỉ định. Còn thiếu: " + string.Join("; ", missingNames.ToArray());
-                                    return res;
-                                }
-                            }
-                        }
-
-                        decimal discount = 0;
-                        if (promo.DiscountType == "PERCENT")
-                        {
-                            discount = Math.Round((orderSubTotal * promo.DiscountValue) / 100M);
-                            if (promo.MaxDiscountAmount > 0 && discount > promo.MaxDiscountAmount)
-                                discount = promo.MaxDiscountAmount;
-                        }
-                        else
-                        {
-                            discount = promo.DiscountValue;
-                        }
-
-                        if (discount > orderSubTotal)
-                            discount = orderSubTotal;
-
-                        res.IsValid = true;
-                        res.DiscountAmount = discount;
-                        res.Promotion = promo;
-                        res.Message = string.Format("Áp dụng mã '{0}' thành công! Bạn được giảm {1}.", promo.VoucherCode, SecurityHelper.FormatCurrency(discount));
+                        res.Message = "Mã khuyến mãi không tồn tại trên hệ thống.";
                         return res;
                     }
+
+                    PromotionInfo promo = MapPromotion(r);
+                    if (!promo.IsActive)
+                    {
+                        res.Message = "Mã khuyến mãi này đã ngừng áp dụng.";
+                        return res;
+                    }
+
+                    DateTime now = DateTime.Now;
+                    if (now < promo.StartDate)
+                    {
+                        res.Message = string.Format("Mã khuyến mãi chưa tới thời gian áp dụng (Bắt đầu từ {0:dd/MM/yyyy}).", promo.StartDate);
+                        return res;
+                    }
+
+                    if (now.Date > promo.EndDate.Date)
+                    {
+                        res.Message = string.Format("Mã khuyến mãi '{0}' đã hết hạn sử dụng từ ngày {1:dd/MM/yyyy}.", promo.VoucherCode, promo.EndDate);
+                        return res;
+                    }
+
+                    if (promo.UsedCount >= promo.UsageLimit)
+                    {
+                        res.Message = "Mã khuyến mãi đã hết lượt sử dụng.";
+                        return res;
+                    }
+
+                    if (orderSubTotal < promo.MinOrderAmount)
+                    {
+                        res.Message = string.Format("Đơn hàng chưa đạt giá trị tối thiểu {0} để áp dụng mã này.", SecurityHelper.FormatCurrency(promo.MinOrderAmount));
+                        return res;
+                    }
+
+                    if (promo.DiscountType == "COMBO" || !string.IsNullOrWhiteSpace(promo.RequiredProductIds))
+                    {
+                        List<int> reqIds = new List<int>();
+                        if (!string.IsNullOrWhiteSpace(promo.RequiredProductIds))
+                        {
+                            string[] rawIds = promo.RequiredProductIds.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                            for (int i = 0; i < rawIds.Length; i++)
+                            {
+                                int pid = 0;
+                                if (int.TryParse(rawIds[i].Trim(), out pid) && pid > 0 && !reqIds.Contains(pid))
+                                    reqIds.Add(pid);
+                            }
+                        }
+
+                        if (reqIds.Count > 0)
+                        {
+                            HashSet<int> cartIds = new HashSet<int>();
+                            if (cartItems != null)
+                            {
+                                for (int i = 0; i < cartItems.Count; i++)
+                                {
+                                    if (cartItems[i] != null && cartItems[i].Quantity > 0)
+                                        cartIds.Add(cartItems[i].ProductId);
+                                }
+                            }
+
+                            List<string> missingNames = new List<string>();
+                            for (int i = 0; i < reqIds.Count; i++)
+                            {
+                                if (!cartIds.Contains(reqIds[i]))
+                                {
+                                    ProductInfo mp = tran == null ? GetProductById(reqIds[i]) : null;
+                                    missingNames.Add(mp != null ? ("[" + mp.ProductCode + "] " + mp.ProductName) : ("SP #" + reqIds[i]));
+                                }
+                            }
+
+                            if (missingNames.Count > 0)
+                            {
+                                res.Message = "Mã combo '" + promo.VoucherCode + "' yêu cầu mua đủ các sản phẩm chỉ định. Còn thiếu: " + string.Join("; ", missingNames.ToArray());
+                                return res;
+                            }
+                        }
+                    }
+
+                    decimal discount = 0;
+                    if (promo.DiscountType == "PERCENT")
+                    {
+                        discount = Math.Round((orderSubTotal * promo.DiscountValue) / 100M);
+                        if (promo.MaxDiscountAmount > 0 && discount > promo.MaxDiscountAmount)
+                            discount = promo.MaxDiscountAmount;
+                    }
+                    else
+                    {
+                        discount = promo.DiscountValue;
+                    }
+
+                    if (discount > orderSubTotal)
+                        discount = orderSubTotal;
+
+                    res.IsValid = true;
+                    res.DiscountAmount = discount;
+                    res.Promotion = promo;
+                    res.Message = string.Format("Áp dụng mã '{0}' thành công! Bạn được giảm {1}.", promo.VoucherCode, SecurityHelper.FormatCurrency(discount));
+                    return res;
                 }
             }
         }
@@ -1225,6 +1275,14 @@ namespace PCMComputer
             if (promo == null || string.IsNullOrWhiteSpace(promo.PromotionName) || string.IsNullOrWhiteSpace(promo.VoucherCode))
             {
                 errorMsg = "Tên chương trình và Mã giảm giá không được để trống.";
+                return false;
+            }
+
+            if (promo.PromotionName.Length > 150 || promo.VoucherCode.Length > 50 || (promo.Description ?? "").Length > 500 ||
+                (promo.RequiredProductIds ?? "").Length > 500 || promo.UsageLimit <= 0 || promo.MinOrderAmount < 0 ||
+                promo.MaxDiscountAmount < 0 || (promo.DiscountType != "AMOUNT" && promo.DiscountType != "PERCENT" && promo.DiscountType != "COMBO"))
+            {
+                errorMsg = "Kiểm tra độ dài thông tin, loại khuyến mãi, số lượt sử dụng và mức tiền tối thiểu/tối đa.";
                 return false;
             }
 
@@ -1250,7 +1308,7 @@ namespace PCMComputer
             if (promo.DiscountType == "COMBO")
             {
                 string[] parts = (promo.RequiredProductIds ?? "").Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length < 2)
+                if (new HashSet<string>(parts).Count < 2)
                 {
                     errorMsg = "Khuyến mãi Combo phải chọn ít nhất 2 sản phẩm chỉ định (X, Y, Z)!";
                     return false;
@@ -1271,6 +1329,22 @@ namespace PCMComputer
                     }
                 }
 
+                if (promo.PromotionId > 0)
+                {
+                    using (SqlCommand check = new SqlCommand(@"SELECT COUNT(*) FROM dbo.KHUYENMAI k WHERE ID_KHUYENMAI=@id
+                        AND (SO_LUOT_DA_DUNG > @lim OR (MA_GIAM_GIA <> @code AND EXISTS
+                        (SELECT 1 FROM dbo.DONHANG d WHERE d.MA_GIAM_GIA=k.MA_GIAM_GIA)))", conn))
+                    {
+                        check.Parameters.AddWithValue("@id", promo.PromotionId);
+                        check.Parameters.AddWithValue("@lim", promo.UsageLimit);
+                        check.Parameters.AddWithValue("@code", promo.VoucherCode);
+                        if (Convert.ToInt32(check.ExecuteScalar()) != 0)
+                        {
+                            errorMsg = "Không thể đổi mã đã có đơn hàng hoặc đặt giới hạn thấp hơn số lượt đã dùng.";
+                            return false;
+                        }
+                    }
+                }
                 if (promo.PromotionId <= 0)
                 {
                     string ins = @"INSERT INTO dbo.KHUYENMAI (
@@ -1336,10 +1410,14 @@ namespace PCMComputer
             using (SqlConnection conn = GetConnection())
             {
                 conn.Open();
-                using (SqlCommand del = new SqlCommand("DELETE FROM dbo.KHUYENMAI WHERE ID_KHUYENMAI = @id", conn))
+                using (SqlCommand del = new SqlCommand("DELETE k FROM dbo.KHUYENMAI k WHERE ID_KHUYENMAI = @id AND NOT EXISTS (SELECT 1 FROM dbo.DONHANG d WHERE d.MA_GIAM_GIA=k.MA_GIAM_GIA)", conn))
                 {
                     del.Parameters.AddWithValue("@id", promoId);
-                    del.ExecuteNonQuery();
+                    if (del.ExecuteNonQuery() == 0)
+                    {
+                        errorMsg = "Mã không tồn tại hoặc đã có đơn hàng. Hãy chọn Ngừng áp dụng để giữ lịch sử.";
+                        return false;
+                    }
                 }
             }
             return true;
@@ -1522,7 +1600,7 @@ namespace PCMComputer
             return list;
         }
 
-        public static bool UpdateOrderStatus(int orderId, string newStatus, string updatedBy, string note, bool isCustomerAction, out string message)
+        public static bool UpdateOrderStatus(int orderId, string newStatus, string updatedBy, string note, bool isCustomerAction, out string message, bool refundBeforeShipping = false)
         {
             message = "";
             using (SqlConnection conn = GetConnection())
@@ -1532,7 +1610,7 @@ namespace PCMComputer
                 try
                 {
                     string currentStatus = "";
-                    using (SqlCommand getCmd = new SqlCommand("SELECT TRANG_THAI_DON_HANG FROM dbo.DONHANG WHERE ID_DONHANG = @id", conn, tran))
+                    using (SqlCommand getCmd = new SqlCommand("SELECT TRANG_THAI_DON_HANG FROM dbo.DONHANG WITH (UPDLOCK) WHERE ID_DONHANG = @id", conn, tran))
                     {
                         getCmd.Parameters.AddWithValue("@id", orderId);
                         object val = getCmd.ExecuteScalar();
@@ -1543,6 +1621,27 @@ namespace PCMComputer
                             return false;
                         }
                         currentStatus = Convert.ToString(val);
+                    }
+
+                    if (refundBeforeShipping)
+                    {
+                        if (!SecurityHelper.IsAdmin() || newStatus!="Đã hủy" || isCustomerAction || String.IsNullOrWhiteSpace(note) ||
+                            Ops.Run(conn,tran,@"UPDATE dbo.DONHANG SET TIEN_HOAN=TONG_TIEN OUTPUT inserted.ID_DONHANG WHERE ID_DONHANG=@p0
+                            AND PHUONG_THUC_THANH_TOAN=N'QR' AND DA_THU_QR IS NOT NULL AND TIEN_HOAN=0
+                            AND TRANG_THAI_DON_HANG IN (N'Chờ xác nhận',N'Đang chờ vận chuyển')", orderId).Rows.Count!=1)
+                        {
+                            tran.Rollback();message="Không thể hoàn tiền cho đơn tại trạng thái này.";return false;
+                        }
+                    }
+                    string paymentError = Ops.Transition(conn,tran,orderId,newStatus,updatedBy);
+                    if (paymentError.Length>0) { tran.Rollback(); message=paymentError; return false; }
+                    string[] stages = { "Chờ xác nhận", "Đang chờ vận chuyển", "Đang vận chuyển", "Đang giao", "Đã giao" };
+                    if ((note ?? "").Length > 300 || (newStatus != "Đã hủy" &&
+                        (isCustomerAction || Array.IndexOf(stages, newStatus) <= Array.IndexOf(stages, currentStatus))))
+                    {
+                        tran.Rollback();
+                        message = "Hãy chọn trạng thái tiếp theo và nhập ghi chú không quá 300 ký tự.";
+                        return false;
                     }
 
                     if (currentStatus == "Đã hủy")
@@ -1577,7 +1676,7 @@ namespace PCMComputer
 
                         // Tự động hoàn trả số lượng tồn kho cho tất cả sản phẩm trong đơn
                         List<OrderDetailInfo> items = new List<OrderDetailInfo>();
-                        using (SqlCommand dCmd = new SqlCommand("SELECT ID_SANPHAM, SO_LUONG FROM dbo.CHITIETDONHANG WHERE ID_DONHANG = @id", conn, tran))
+                        using (SqlCommand dCmd = new SqlCommand("SELECT ID_SANPHAM, SO_LUONG FROM dbo.CHITIETDONHANG WHERE ID_DONHANG = @id ORDER BY ID_SANPHAM", conn, tran))
                         {
                             dCmd.Parameters.AddWithValue("@id", orderId);
                             using (SqlDataReader r = dCmd.ExecuteReader())
@@ -1604,6 +1703,15 @@ namespace PCMComputer
                                 rCmd.Parameters.AddWithValue("@pid", items[i].ProductId);
                                 rCmd.ExecuteNonQuery();
                             }
+                        }
+
+                        // Một đơn chỉ có thể chuyển sang Đã hủy một lần dưới khóa cập nhật.
+                        using (SqlCommand refund = new SqlCommand(@"UPDATE k SET SO_LUOT_DA_DUNG = SO_LUOT_DA_DUNG - 1
+                            FROM dbo.KHUYENMAI k JOIN dbo.DONHANG d ON d.MA_GIAM_GIA = k.MA_GIAM_GIA
+                            WHERE d.ID_DONHANG = @id AND k.SO_LUOT_DA_DUNG > 0", conn, tran))
+                        {
+                            refund.Parameters.AddWithValue("@id", orderId);
+                            refund.ExecuteNonQuery();
                         }
                     }
 
@@ -1632,8 +1740,9 @@ namespace PCMComputer
                 }
                 catch (Exception ex)
                 {
-                    tran.Rollback();
-                    message = "Lỗi khi cập nhật đơn hàng: " + ex.Message;
+                    System.Diagnostics.Trace.TraceError("Order status: {0}", ex);
+                    if (tran.Connection != null) tran.Rollback();
+                    message = "Không thể cập nhật đơn hàng. Vui lòng tải lại danh sách.";
                     return false;
                 }
             }
@@ -1649,12 +1758,12 @@ namespace PCMComputer
                 if (fromDate.HasValue)
                     dateFilter += " AND NGAY_TAO >= @from";
                 if (toDate.HasValue)
-                    dateFilter += " AND NGAY_TAO <= @to";
+                    dateFilter += " AND NGAY_TAO < @to";
 
                 // Doanh thu thực tế tính từ các đơn hàng có trạng thái 'Đã giao' (UC14)
                 string sql = string.Format(@"
                     SELECT
-                        ISNULL(SUM(CASE WHEN TRANG_THAI_DON_HANG = N'Đã giao' THEN TONG_TIEN ELSE 0 END), 0) AS TotalRevenue,
+                        ISNULL(SUM(CASE WHEN TRANG_THAI_DON_HANG = N'Đã giao' THEN TONG_TIEN-TIEN_HOAN ELSE 0 END), 0) AS TotalRevenue,
                         COUNT(*) AS TotalOrders,
                         ISNULL(SUM(CASE WHEN TRANG_THAI_DON_HANG = N'Đã giao' THEN 1 ELSE 0 END), 0) AS DeliveredOrders,
                         ISNULL(SUM(CASE WHEN TRANG_THAI_DON_HANG IN (N'Chờ xác nhận', N'Đang chờ vận chuyển') THEN 1 ELSE 0 END), 0) AS PendingOrders,
@@ -1665,8 +1774,7 @@ namespace PCMComputer
 
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
-                    if (fromDate.HasValue) cmd.Parameters.AddWithValue("@from", fromDate.Value);
-                    if (toDate.HasValue) cmd.Parameters.AddWithValue("@to", toDate.Value);
+                    AddPeriod(cmd, fromDate, toDate);
                     using (SqlDataReader r = cmd.ExecuteReader())
                     {
                         if (r.Read())
@@ -1721,19 +1829,18 @@ namespace PCMComputer
                 string sql = @"
                     SELECT 
                         CONVERT(VARCHAR(10), NGAY_TAO, 120) AS DayDate,
-                        ISNULL(SUM(CASE WHEN TRANG_THAI_DON_HANG = N'Đã giao' THEN TONG_TIEN ELSE 0 END), 0) AS Revenue,
+                        ISNULL(SUM(CASE WHEN TRANG_THAI_DON_HANG = N'Đã giao' THEN TONG_TIEN-TIEN_HOAN ELSE 0 END), 0) AS Revenue,
                         COUNT(*) AS OrderCount
                     FROM dbo.DONHANG
                     WHERE 1=1";
                 if (fromDate.HasValue) sql += " AND NGAY_TAO >= @from";
-                if (toDate.HasValue) sql += " AND NGAY_TAO <= @to";
+                if (toDate.HasValue) sql += " AND NGAY_TAO < @to";
                 sql += @" GROUP BY CONVERT(VARCHAR(10), NGAY_TAO, 120)
                           ORDER BY DayDate ASC";
 
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
-                    if (fromDate.HasValue) cmd.Parameters.AddWithValue("@from", fromDate.Value);
-                    if (toDate.HasValue) cmd.Parameters.AddWithValue("@to", toDate.Value);
+                    AddPeriod(cmd, fromDate, toDate);
                     using (SqlDataReader r = cmd.ExecuteReader())
                     {
                         while (r.Read())
@@ -1755,42 +1862,58 @@ namespace PCMComputer
             return list;
         }
 
-        public static List<CategoryRevenueItem> GetCategoryRevenueBreakdown()
+        private static void AddPeriod(SqlCommand cmd, DateTime? fromDate, DateTime? toDate)
         {
-            List<CategoryRevenueItem> list = new List<CategoryRevenueItem>();
-            using (SqlConnection conn = GetConnection())
-            {
-                conn.Open();
-                string sql = @"
-                    SELECT 
-                        c.TEN_DANH_MUC,
-                        ISNULL(SUM(od.THANH_TIEN), 0) AS TotalRevenue,
-                        ISNULL(SUM(od.SO_LUONG), 0) AS TotalSold
-                    FROM dbo.DANHMUC c
-                    LEFT JOIN dbo.SANPHAM p ON c.ID_DANHMUC = p.ID_DANHMUC
-                    LEFT JOIN dbo.CHITIETDONHANG od ON p.ID_SANPHAM = od.ID_SANPHAM
-                    GROUP BY c.TEN_DANH_MUC
-                    HAVING ISNULL(SUM(od.SO_LUONG), 0) > 0 OR c.TEN_DANH_MUC IN (N'Laptop Gaming - Đồ Họa', N'PC Gaming - Học Tập', N'Linh Kiện Máy Tính', N'Màn Hình, Máy In', N'Laptop - Máy Tính Xách Tay')
-                    ORDER BY TotalRevenue DESC";
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
-                {
-                    using (SqlDataReader r = cmd.ExecuteReader())
-                    {
-                        while (r.Read())
-                        {
-                            CategoryRevenueItem item = new CategoryRevenueItem();
-                            item.CategoryName = Convert.ToString(r["TEN_DANH_MUC"]);
-                            item.TotalRevenue = Convert.ToDecimal(r["TotalRevenue"]);
-                            item.TotalSold = Convert.ToInt32(r["TotalSold"]);
-                            list.Add(item);
-                        }
-                    }
-                }
-            }
-            return list;
+            cmd.Parameters.Add("@from", SqlDbType.DateTime2).Value = (object)fromDate ?? DBNull.Value;
+            cmd.Parameters.Add("@to", SqlDbType.DateTime2).Value = (object)toDate ?? DBNull.Value;
         }
 
-        public static List<OrderStatusItem> GetOrderStatusDistribution()
+        public static List<CategoryRevenueItem> GetDeliveredSales(DateTime? fromDate, DateTime? toDate, out List<ProductSales> top)
+        {
+            var categories = new List<CategoryRevenueItem>();
+            top = new List<ProductSales>();
+            // Phân bổ theo tổng lũy kế để tổng sau làm tròn luôn bằng số tiền đã giao.
+            const string sql = @"
+                WITH lines AS (
+                    SELECT d.ID_SANPHAM, IIF(rf.Id IS NULL,d.SO_LUONG,0) AS SO_LUONG, d.THANH_TIEN, o.TAM_TINH, o.TONG_TIEN, ISNULL(rf.SoTien,0) AS refunded,
+                           CAST(SUM(d.THANH_TIEN) OVER (PARTITION BY o.ID_DONHANG ORDER BY d.ID_CHITIETDONHANG
+                               ROWS UNBOUNDED PRECEDING) AS decimal(19,2)) AS running
+                    FROM dbo.DONHANG o JOIN dbo.CHITIETDONHANG d ON d.ID_DONHANG=o.ID_DONHANG
+                    LEFT JOIN dbo.PC_PHIEU rf ON rf.ChiTiet=d.ID_CHITIETDONHANG AND rf.Loai=N'Trả hàng' AND rf.TrangThai=N'Hoàn tất'
+                    WHERE o.TRANG_THAI_DON_HANG=N'Đã giao'  AND (@from IS NULL OR o.NGAY_TAO>=@from)
+                        AND (@to IS NULL OR o.NGAY_TAO<@to)
+                )
+                SELECT ID_SANPHAM, SUM(SO_LUONG) AS qty,
+                    SUM(ISNULL(ROUND(running*TONG_TIEN/NULLIF(TAM_TINH,0),0) -
+                        ROUND((running-THANH_TIEN)*TONG_TIEN/NULLIF(TAM_TINH,0),0),0)-refunded) AS net
+                INTO #sales FROM lines GROUP BY ID_SANPHAM;
+                SELECT c.TEN_DANH_MUC, SUM(s.qty), SUM(s.net)
+                FROM #sales s JOIN dbo.SANPHAM p ON p.ID_SANPHAM=s.ID_SANPHAM
+                JOIN dbo.DANHMUC c ON c.ID_DANHMUC=p.ID_DANHMUC
+                GROUP BY c.ID_DANHMUC, c.TEN_DANH_MUC ORDER BY SUM(s.net) DESC;
+                SELECT TOP 6 p.MA_SAN_PHAM, p.TEN_SAN_PHAM, s.qty, s.net
+                FROM #sales s JOIN dbo.SANPHAM p ON p.ID_SANPHAM=s.ID_SANPHAM WHERE s.qty>0
+                ORDER BY s.qty DESC, s.net DESC, s.ID_SANPHAM;";
+            using (SqlConnection conn = GetConnection())
+            using (SqlCommand cmd = new SqlCommand(sql, conn))
+            {
+                conn.Open();
+                AddPeriod(cmd, fromDate, toDate);
+                using (SqlDataReader r = cmd.ExecuteReader())
+                {
+                    while (r.Read()) categories.Add(new CategoryRevenueItem {
+                        CategoryName = r.GetString(0), TotalSold = r.GetInt32(1), TotalRevenue = r.GetDecimal(2)
+                    });
+                    r.NextResult();
+                    while (r.Read()) top.Add(new ProductSales {
+                        ProductCode = r.GetString(0), ProductName = r.GetString(1), SoldCount = r.GetInt32(2), Revenue = r.GetDecimal(3)
+                    });
+                }
+            }
+            return categories;
+        }
+
+        public static List<OrderStatusItem> GetOrderStatusDistribution(DateTime? fromDate, DateTime? toDate)
         {
             List<OrderStatusItem> list = new List<OrderStatusItem>();
             using (SqlConnection conn = GetConnection())
@@ -1802,10 +1925,12 @@ namespace PCMComputer
                         COUNT(*) AS Cnt,
                         ISNULL(SUM(TONG_TIEN), 0) AS TotalAmt
                     FROM dbo.DONHANG
+                    WHERE (@from IS NULL OR NGAY_TAO>=@from) AND (@to IS NULL OR NGAY_TAO<@to)
                     GROUP BY TRANG_THAI_DON_HANG
                     ORDER BY Cnt DESC";
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
+                    AddPeriod(cmd, fromDate, toDate);
                     using (SqlDataReader r = cmd.ExecuteReader())
                     {
                         while (r.Read())
@@ -1862,6 +1987,8 @@ namespace PCMComputer
             o.SubTotal = Convert.ToDecimal(r["TAM_TINH"]);
             o.VoucherCode = r["MA_GIAM_GIA"] != DBNull.Value ? Convert.ToString(r["MA_GIAM_GIA"]) : "";
             o.DiscountAmount = Convert.ToDecimal(r["SO_TIEN_GIAM"]);
+            o.QrPaid = r["DA_THU_QR"] != DBNull.Value;
+            o.Refunded = Convert.ToDecimal(r["TIEN_HOAN"]);
             o.TotalAmount = Convert.ToDecimal(r["TONG_TIEN"]);
             o.OrderStatus = Convert.ToString(r["TRANG_THAI_DON_HANG"]);
             o.CreatedAt = Convert.ToDateTime(r["NGAY_TAO"]);
@@ -1929,118 +2056,89 @@ namespace PCMComputer
                 return false;
             }
 
-            using (SqlConnection conn = GetConnection())
+            if (addr.FullAddress.Length > 255 || addr.ReceiverName.Length > 100 || addr.Ward.Length > 100 ||
+                addr.Province.Length > 100 || !SecurityHelper.IsPhoneValid(addr.Phone))
             {
-                conn.Open();
-                int existingCount = 0;
-                using (SqlCommand cnt = new SqlCommand("SELECT COUNT(*) FROM dbo.DIACHIGIAOHANG WHERE ID_TAIKHOAN = @uid", conn))
-                {
-                    cnt.Parameters.AddWithValue("@uid", addr.UserId);
-                    existingCount = Convert.ToInt32(cnt.ExecuteScalar());
-                }
-                if (existingCount == 0) addr.IsDefault = true;
-
-                if (addr.IsDefault)
-                {
-                    using (SqlCommand clr = new SqlCommand("UPDATE dbo.DIACHIGIAOHANG SET LA_MAC_DINH = 0 WHERE ID_TAIKHOAN = @uid", conn))
-                    {
-                        clr.Parameters.AddWithValue("@uid", addr.UserId);
-                        clr.ExecuteNonQuery();
-                    }
-                }
-
-                if (addr.AddressId <= 0)
-                {
-                    string ins = @"INSERT INTO dbo.DIACHIGIAOHANG (ID_TAIKHOAN, TEN_NGUOI_NHAN, SO_DIEN_THOAI, TINH_THANH, PHUONG_XA, DIA_CHI_CHI_TIET, LA_MAC_DINH)
-                                   VALUES (@uid, @name, @ph, @prov, @ward, @st, @def)";
-                    using (SqlCommand cmd = new SqlCommand(ins, conn))
-                    {
-                        cmd.Parameters.AddWithValue("@uid", addr.UserId);
-                        cmd.Parameters.AddWithValue("@name", addr.ReceiverName.Trim());
-                        cmd.Parameters.AddWithValue("@ph", addr.Phone.Trim());
-                        cmd.Parameters.AddWithValue("@prov", addr.Province.Trim());
-                        cmd.Parameters.AddWithValue("@ward", addr.Ward.Trim());
-                        cmd.Parameters.AddWithValue("@st", addr.StreetDetail.Trim());
-                        cmd.Parameters.AddWithValue("@def", addr.IsDefault);
-                        cmd.ExecuteNonQuery();
-                    }
-                }
-                else
-                {
-                    string upd = @"UPDATE dbo.DIACHIGIAOHANG
-                                   SET TEN_NGUOI_NHAN = @name, SO_DIEN_THOAI = @ph, TINH_THANH = @prov,
-                                       PHUONG_XA = @ward, DIA_CHI_CHI_TIET = @st, LA_MAC_DINH = @def
-                                   WHERE ID_DIACHI = @id AND ID_TAIKHOAN = @uid";
-                    using (SqlCommand cmd = new SqlCommand(upd, conn))
-                    {
-                        cmd.Parameters.AddWithValue("@name", addr.ReceiverName.Trim());
-                        cmd.Parameters.AddWithValue("@ph", addr.Phone.Trim());
-                        cmd.Parameters.AddWithValue("@prov", addr.Province.Trim());
-                        cmd.Parameters.AddWithValue("@ward", addr.Ward.Trim());
-                        cmd.Parameters.AddWithValue("@st", addr.StreetDetail.Trim());
-                        cmd.Parameters.AddWithValue("@def", addr.IsDefault);
-                        cmd.Parameters.AddWithValue("@id", addr.AddressId);
-                        cmd.Parameters.AddWithValue("@uid", addr.UserId);
-                        cmd.ExecuteNonQuery();
-                    }
-                }
-
-                if (addr.IsDefault)
-                {
-                    using (SqlCommand sync = new SqlCommand("UPDATE dbo.TAIKHOAN SET DIA_CHI = @full WHERE ID_TAIKHOAN = @uid", conn))
-                    {
-                        sync.Parameters.AddWithValue("@full", addr.FullAddress);
-                        sync.Parameters.AddWithValue("@uid", addr.UserId);
-                        sync.ExecuteNonQuery();
-                    }
-                }
+                errorMsg = "Kiểm tra số điện thoại, họ tên, tỉnh/thành, phường/xã (tối đa 100 ký tự mỗi mục) và địa chỉ đầy đủ (255 ký tự).";
+                return false;
             }
-            return true;
+            bool saved = ChangeAddress(addr.UserId, addr.AddressId, addr, false);
+            if (!saved) errorMsg = "Địa chỉ không còn tồn tại. Vui lòng tải lại sổ địa chỉ.";
+            return saved;
         }
 
-        public static void SetDefaultAddress(int addressId, int userId)
+        public static bool SetDefaultAddress(int addressId, int userId)
         {
-            ShippingAddressInfo target = GetAddressById(addressId, userId);
-            if (target == null) return;
-            using (SqlConnection conn = GetConnection())
-            {
-                conn.Open();
-                using (SqlCommand clr = new SqlCommand("UPDATE dbo.DIACHIGIAOHANG SET LA_MAC_DINH = 0 WHERE ID_TAIKHOAN = @uid", conn))
-                {
-                    clr.Parameters.AddWithValue("@uid", userId);
-                    clr.ExecuteNonQuery();
-                }
-                using (SqlCommand set = new SqlCommand("UPDATE dbo.DIACHIGIAOHANG SET LA_MAC_DINH = 1 WHERE ID_DIACHI = @id AND ID_TAIKHOAN = @uid", conn))
-                {
-                    set.Parameters.AddWithValue("@id", addressId);
-                    set.Parameters.AddWithValue("@uid", userId);
-                    set.ExecuteNonQuery();
-                }
-                using (SqlCommand sync = new SqlCommand("UPDATE dbo.TAIKHOAN SET DIA_CHI = @full WHERE ID_TAIKHOAN = @uid", conn))
-                {
-                    sync.Parameters.AddWithValue("@full", target.FullAddress);
-                    sync.Parameters.AddWithValue("@uid", userId);
-                    sync.ExecuteNonQuery();
-                }
-            }
+            return ChangeAddress(userId, addressId, null, false);
         }
 
-        public static void DeleteUserAddress(int addressId, int userId)
+        public static bool DeleteUserAddress(int addressId, int userId)
         {
+            return ChangeAddress(userId, addressId, null, true);
+        }
+
+        private static bool ChangeAddress(int userId, int addressId, ShippingAddressInfo address, bool delete)
+        {
+            // Khóa theo tài khoản. Ghi sổ địa chỉ và đồng bộ hồ sơ trong cùng giao dịch.
             using (SqlConnection conn = GetConnection())
             {
                 conn.Open();
-                using (SqlCommand del = new SqlCommand("DELETE FROM dbo.DIACHIGIAOHANG WHERE ID_DIACHI = @id AND ID_TAIKHOAN = @uid", conn))
+                using (SqlTransaction tran = conn.BeginTransaction())
+                using (SqlCommand cmd = conn.CreateCommand())
                 {
-                    del.Parameters.AddWithValue("@id", addressId);
-                    del.Parameters.AddWithValue("@uid", userId);
-                    del.ExecuteNonQuery();
+                    cmd.Transaction = tran;
+                    cmd.Parameters.AddWithValue("@uid", userId);
+                    cmd.Parameters.AddWithValue("@id", addressId);
+                    cmd.CommandText = "SELECT ID_TAIKHOAN FROM dbo.TAIKHOAN WITH (UPDLOCK) WHERE ID_TAIKHOAN=@uid";
+                    if (cmd.ExecuteScalar() == null) return false;
+
+                    if (address != null)
+                    {
+                        cmd.Parameters.AddWithValue("@name", address.ReceiverName.Trim());
+                        cmd.Parameters.AddWithValue("@phone", address.Phone.Trim());
+                        cmd.Parameters.AddWithValue("@prov", address.Province.Trim());
+                        cmd.Parameters.AddWithValue("@ward", address.Ward.Trim());
+                        cmd.Parameters.AddWithValue("@street", address.StreetDetail.Trim());
+                        if (addressId <= 0)
+                        {
+                            cmd.CommandText = @"INSERT INTO dbo.DIACHIGIAOHANG
+                                (ID_TAIKHOAN,TEN_NGUOI_NHAN,SO_DIEN_THOAI,TINH_THANH,PHUONG_XA,DIA_CHI_CHI_TIET)
+                                VALUES (@uid,@name,@phone,@prov,@ward,@street); SELECT SCOPE_IDENTITY();";
+                            cmd.Parameters["@id"].Value = Convert.ToInt32(cmd.ExecuteScalar());
+                        }
+                        else
+                        {
+                            cmd.CommandText = @"UPDATE dbo.DIACHIGIAOHANG SET TEN_NGUOI_NHAN=@name, SO_DIEN_THOAI=@phone,
+                                TINH_THANH=@prov, PHUONG_XA=@ward, DIA_CHI_CHI_TIET=@street
+                                WHERE ID_TAIKHOAN=@uid AND ID_DIACHI=@id";
+                            if (cmd.ExecuteNonQuery() != 1) return false;
+                        }
+                    }
+
+                    if (delete)
+                    {
+                        cmd.CommandText = "DELETE FROM dbo.DIACHIGIAOHANG WHERE ID_TAIKHOAN=@uid AND ID_DIACHI=@id";
+                        if (cmd.ExecuteNonQuery() != 1) return false;
+                    }
+                    else if (address == null || address.IsDefault)
+                    {
+                        cmd.CommandText = "UPDATE dbo.DIACHIGIAOHANG SET LA_MAC_DINH=0 WHERE ID_TAIKHOAN=@uid AND LA_MAC_DINH=1";
+                        cmd.ExecuteNonQuery();
+                        cmd.CommandText = "UPDATE dbo.DIACHIGIAOHANG SET LA_MAC_DINH=1 WHERE ID_TAIKHOAN=@uid AND ID_DIACHI=@id";
+                        if (cmd.ExecuteNonQuery() != 1) return false;
+                    }
+
+                    cmd.CommandText = @"
+                        IF NOT EXISTS (SELECT 1 FROM dbo.DIACHIGIAOHANG WHERE ID_TAIKHOAN=@uid AND LA_MAC_DINH=1)
+                            UPDATE dbo.DIACHIGIAOHANG SET LA_MAC_DINH=1
+                            WHERE ID_DIACHI=(SELECT MAX(ID_DIACHI) FROM dbo.DIACHIGIAOHANG WHERE ID_TAIKHOAN=@uid);
+                        UPDATE dbo.TAIKHOAN SET DIA_CHI=COALESCE((SELECT CONCAT(DIA_CHI_CHI_TIET, N', ', PHUONG_XA, N', ', TINH_THANH)
+                            FROM dbo.DIACHIGIAOHANG WHERE ID_TAIKHOAN=@uid AND LA_MAC_DINH=1), N'')
+                        WHERE ID_TAIKHOAN=@uid";
+                    cmd.ExecuteNonQuery();
+                    tran.Commit();
+                    return true;
                 }
-            }
-            List<ShippingAddressInfo> rem = GetUserAddresses(userId);
-            if (rem.Count > 0 && !rem[0].IsDefault)
-            {
-                SetDefaultAddress(rem[0].AddressId, userId);
             }
         }
     }

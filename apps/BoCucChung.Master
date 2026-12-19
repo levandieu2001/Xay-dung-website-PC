@@ -30,6 +30,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css"
           integrity="sha512-2SwdPD6INVrV/lHTZbO2nodKhrnDdJK9/kg2XD1r9uGqPo1cUbujc+IYdlYdEErWNu69gVcYgdxlmVmzTWnetw=="
           crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="./van-hanh.css?v=2" />
     <asp:ContentPlaceHolder ID="HeadContent" runat="server" />
     <title>PHANTOM - Hệ Thống Bán Máy Tính &amp; Linh Kiện Chính Hãng</title>
 </head>
@@ -152,6 +153,8 @@
                                             <div class="account-dropdown-sub">@<%= HttpUtility.HtmlEncode(CurrentUser.Username) %> &bull; <%= HttpUtility.HtmlEncode(CurrentUser.Role) %></div>
                                         </div>
                                         <div class="account-menu-list">
+                                            <a href="VanHanh.aspx?tab=thich" class="account-menu-item" role="menuitem"><i class="fa-solid fa-heart"></i> Sản phẩm yêu thích</a>
+                                            <a href="VanHanh.aspx?tab=don" class="account-menu-item" role="menuitem"><i class="fa-solid fa-shield"></i> Bảo hành &amp; đổi trả</a>
                                             <a href="HoSo.aspx" class="account-menu-item" role="menuitem">
                                                 <i class="fa-solid fa-id-card"></i> Thông tin tài khoản
                                             </a>
@@ -232,6 +235,6 @@
             </div>
         </footer>
     </form>
-    <script src="./chuc-nang-chung.js?v=20261216d"></script>
+    <script src="./chuc-nang-chung.js?v=20261219a"></script>
 </body>
 </html>

@@ -76,6 +76,21 @@ function updateNavCartCount(newCount) {
 }
 
 // ========= Thêm vào giỏ hàng AJAX (Không chuyển trang, không popup thông báo làm phiền) ==========
+function showCartError(message) {
+  var box = document.getElementById("pcmCartError");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "pcmCartError";
+    box.setAttribute("role", "alert");
+    box.className = "pcm-alert pcm-alert-error";
+    box.style.cssText = "position:fixed;top:18px;left:50%;transform:translateX(-50%);width:min(94vw,520px);z-index:99999;padding:16px;background:#fff1f2;color:#991b1b;border:1px solid #fca5a5;border-radius:10px;box-shadow:0 5px 18px #0002";
+    document.body.appendChild(box);
+  }
+  box.textContent = message;
+  clearTimeout(box.dismissTimer);
+  box.dismissTimer = setTimeout(function () { box.remove(); }, 6500);
+}
+
 function addToCartAjax(productId, qty, e) {
   if (e) {
     if (typeof e.preventDefault === "function") e.preventDefault();
@@ -85,10 +100,14 @@ function addToCartAjax(productId, qty, e) {
 
   var targetBtn = e && e.currentTarget ? e.currentTarget : null;
   if (targetBtn) {
+    if (targetBtn.dataset.busy === "1") return;
+    targetBtn.dataset.busy = "1";
     targetBtn.style.opacity = "0.7";
   }
 
   fetch("GioHang.aspx?action=add&id=" + productId + "&qty=" + qty + "&ajax=1", {
+    method: "POST",
+    cache: "no-store",
     headers: { "X-Requested-With": "XMLHttpRequest" }
   })
     .then(function (response) {
@@ -96,18 +115,24 @@ function addToCartAjax(productId, qty, e) {
     })
     .then(function (data) {
       if (targetBtn) {
+        delete targetBtn.dataset.busy;
         targetBtn.style.opacity = "1";
       }
       if (data && data.success) {
         // Chỉ cập nhật chấm đỏ trên icon giỏ hàng, hoàn toàn không hiện thông báo nổi
         updateNavCartCount(data.cartCount);
+        var box = document.getElementById("pcmCartError");
+        if (box) box.remove();
+      } else {
+        showCartError((data && data.message) || "Không thể thêm sản phẩm vào giỏ hàng.");
       }
     })
     .catch(function (err) {
       if (targetBtn) {
+        delete targetBtn.dataset.busy;
         targetBtn.style.opacity = "1";
       }
-      console.error("Lỗi thêm giỏ hàng:", err);
+      showCartError("Kết nối bị gián đoạn. Hãy kiểm tra giỏ hàng trước khi thử lại.");
     });
 }
 

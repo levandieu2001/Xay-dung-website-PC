@@ -14,6 +14,36 @@ namespace PCMComputer
 
         public static string HashPassword(string password)
         {
+            using (var kdf = new Rfc2898DeriveBytes(password, 16, 600000, HashAlgorithmName.SHA256))
+                return "PBKDF2-SHA256$600000$" + Convert.ToBase64String(kdf.Salt) + "$" + Convert.ToBase64String(kdf.GetBytes(32));
+        }
+
+        public static bool VerifyPassword(string password, string stored)
+        {
+            if (string.IsNullOrEmpty(stored)) return false;
+            // Tài khoản từ bản cũ dùng SHA-256. Mật khẩu mới có salt riêng.
+            if (stored.Length == 64)
+                return string.Equals(LegacyHash(password), stored, StringComparison.OrdinalIgnoreCase);
+            string[] parts = stored.Split('$');
+            if (parts.Length != 4 || parts[0] != "PBKDF2-SHA256" || parts[1] != "600000") return false;
+            try
+            {
+                byte[] expected = Convert.FromBase64String(parts[3]);
+                byte[] salt = Convert.FromBase64String(parts[2]);
+                if (expected.Length != 32 || salt.Length != 16) return false;
+                using (var kdf = new Rfc2898DeriveBytes(password, salt, 600000, HashAlgorithmName.SHA256))
+                {
+                    byte[] actual = kdf.GetBytes(32);
+                    int diff = 0;
+                    for (int i = 0; i < expected.Length; i++) diff |= actual[i] ^ expected[i];
+                    return diff == 0;
+                }
+            }
+            catch (FormatException) { return false; }
+        }
+
+        private static string LegacyHash(string password)
+        {
             if (string.IsNullOrEmpty(password))
                 return string.Empty;
 
@@ -30,11 +60,28 @@ namespace PCMComputer
             }
         }
 
+        public static bool IsPhoneValid(string phone)
+        {
+            return phone != null && phone.Length <= 20 &&
+                System.Text.RegularExpressions.Regex.IsMatch(phone.Replace(" ", "").Replace("-", "").Replace(".", ""), @"^\+?[0-9]{9,15}$");
+        }
+
         public static UserInfo GetCurrentUser()
         {
             if (HttpContext.Current == null || HttpContext.Current.Session == null)
                 return null;
-            return HttpContext.Current.Session[SESSION_USER_KEY] as UserInfo;
+            HttpContext context = HttpContext.Current;
+            UserInfo previous = context.Session[SESSION_USER_KEY] as UserInfo;
+            if (previous == null || context.Items.Contains(SESSION_USER_KEY)) return previous;
+            // Chỉ lấy một lần mỗi request để quyền mới có hiệu lực cả với phiên đang mở.
+            UserInfo current = DbHelper.GetUserById(previous.UserId);
+            if (current == null || current.IsLocked || current.PasswordHash != previous.PasswordHash)
+            {
+                Logout();
+                return null;
+            }
+            SetCurrentUser(current);
+            return current;
         }
 
         public static void SetCurrentUser(UserInfo user)
@@ -42,6 +89,7 @@ namespace PCMComputer
             if (HttpContext.Current != null && HttpContext.Current.Session != null)
             {
                 HttpContext.Current.Session[SESSION_USER_KEY] = user;
+                HttpContext.Current.Items[SESSION_USER_KEY] = true;
             }
         }
 
@@ -50,6 +98,8 @@ namespace PCMComputer
             if (HttpContext.Current != null && HttpContext.Current.Session != null)
             {
                 HttpContext.Current.Session.Remove(SESSION_USER_KEY);
+                HttpContext.Current.Items.Remove(SESSION_USER_KEY);
+                ClearCart();
             }
         }
 
@@ -115,8 +165,8 @@ namespace PCMComputer
                 }
             }
 
-            int newQty = quantityToAdd + (existing != null ? existing.Quantity : 0);
-            if (newQty > prod.StockQuantity)
+            int inCart = existing != null ? existing.Quantity : 0;
+            if (quantityToAdd > prod.StockQuantity - inCart)
             {
                 message = string.Format("Số lượng vượt quá tồn kho! Sản phẩm '{0}' hiện chỉ còn {1} sản phẩm trong kho.", prod.ProductName, prod.StockQuantity);
                 return false;
@@ -124,7 +174,7 @@ namespace PCMComputer
 
             if (existing != null)
             {
-                existing.Quantity = newQty;
+                existing.Quantity = quantityToAdd + inCart;
                 existing.UnitPrice = prod.Price;
                 existing.StockQuantity = prod.StockQuantity;
             }
@@ -173,7 +223,12 @@ namespace PCMComputer
             }
 
             ProductInfo prod = DbHelper.GetProductById(productId);
-            int maxStock = prod != null ? prod.StockQuantity : target.StockQuantity;
+            if (prod == null || prod.Status != "Đang kinh doanh" || prod.StockQuantity <= 0)
+            {
+                message = "Sản phẩm không còn hàng. Vui lòng xóa sản phẩm này khỏi giỏ hàng.";
+                return false;
+            }
+            int maxStock = prod.StockQuantity;
             target.StockQuantity = maxStock;
 
             if (newQty > maxStock)

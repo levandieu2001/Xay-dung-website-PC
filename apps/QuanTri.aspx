@@ -21,7 +21,7 @@
     protected string StatsFromStr = "";
     protected string StatsToStr = "";
     protected RevenueStats StatsData = new RevenueStats();
-    protected List<ProductInfo> TopSellingList = new List<ProductInfo>();
+    protected List<ProductSales> TopSellingList = new List<ProductSales>();
     protected List<ProductInfo> LowStockList = new List<ProductInfo>();
     protected List<OrderInfo> RecentOrdersList = new List<OrderInfo>();
 
@@ -111,12 +111,18 @@
             p.Brand = (Request.Form["ProdBrand"] ?? "").Trim();
             decimal oldP = 0, price = 0;
             decimal.TryParse(Request.Form["ProdOldPrice"], out oldP);
-            decimal.TryParse(Request.Form["ProdPrice"], out price);
+            int original = 0;
+            int stock, war;
+            if (!decimal.TryParse(Request.Form["ProdPrice"], out price) ||
+                !int.TryParse(Request.Form["ProdStock"], out stock) || !int.TryParse(Request.Form["ProdWarranty"], out war) || war < 1 ||
+                (pid > 0 && !int.TryParse(Request.Form["OriginalStock"], out original)))
+            {
+                AlertCss = "pcm-alert-error";
+                AlertMessage = "Kiểm tra lại giá bán, tồn kho và số tháng bảo hành.";
+                return;
+            }
             p.OldPrice = oldP;
             p.Price = price;
-            int stock = 0, war = 24;
-            int.TryParse(Request.Form["ProdStock"], out stock);
-            int.TryParse(Request.Form["ProdWarranty"], out war);
             p.StockQuantity = stock;
             p.WarrantyMonths = war;
             p.ImageUrl = (Request.Form["ProdImage"] ?? "").Trim();
@@ -126,7 +132,7 @@
             p.Status = (Request.Form["ProdStatus"] ?? "Đang kinh doanh").Trim();
 
             string err;
-            if (DbHelper.AdminSaveProduct(p, out err))
+            if (DbHelper.AdminSaveProduct(p, original, out err))
             {
                 AlertCss = "pcm-alert-success";
                 AlertMessage = (pid > 0) ? "Đã cập nhật thông tin sản phẩm thành công!" : "Đã thêm sản phẩm mới vào hệ thống thành công!";
@@ -288,8 +294,14 @@
 
             DateTime sDate = DateTime.Now.Date;
             DateTime eDate = DateTime.Now.Date.AddMonths(1);
-            DateTime.TryParse(Request.Form["PromoStart"], out sDate);
-            DateTime.TryParse(Request.Form["PromoEnd"], out eDate);
+            if (!DateTime.TryParse(Request.Form["PromoStart"], out sDate) ||
+                !DateTime.TryParse(Request.Form["PromoEnd"], out eDate) ||
+                sDate.Year < 1753 || eDate.Year < 1753)
+            {
+                AlertCss = "pcm-alert-error";
+                AlertMessage = "Vui lòng nhập ngày bắt đầu và kết thúc hợp lệ.";
+                return;
+            }
             pr.StartDate = sDate;
             pr.EndDate = eDate;
             pr.Description = (Request.Form["PromoDesc"] ?? "").Trim();
@@ -378,18 +390,18 @@
         if (StatsPeriod == "today")
         {
             fromDate = now.Date;
-            toDate = now.Date.AddDays(1).AddSeconds(-1);
+            toDate = now.Date.AddDays(1);
         }
         else if (StatsPeriod == "month")
         {
             fromDate = new DateTime(now.Year, now.Month, 1);
-            toDate = fromDate.Value.AddMonths(1).AddSeconds(-1);
+            toDate = fromDate.Value.AddMonths(1);
         }
         else if (StatsPeriod == "quarter")
         {
             int qStartMonth = ((now.Month - 1) / 3) * 3 + 1;
             fromDate = new DateTime(now.Year, qStartMonth, 1);
-            toDate = fromDate.Value.AddMonths(3).AddSeconds(-1);
+            toDate = fromDate.Value.AddMonths(3);
         }
         else if (StatsPeriod == "custom")
         {
@@ -397,11 +409,16 @@
             StatsToStr = Request.QueryString["to"] ?? "";
             DateTime f, t;
             if (DateTime.TryParse(StatsFromStr, out f)) fromDate = f.Date;
-            if (DateTime.TryParse(StatsToStr, out t)) toDate = t.Date.AddDays(1).AddSeconds(-1);
+            if (DateTime.TryParse(StatsToStr, out t) && t.Date != DateTime.MaxValue.Date) toDate = t.Date.AddDays(1);
+            if (fromDate.HasValue && toDate.HasValue && fromDate.Value >= toDate.Value)
+            {
+                AlertMessage = "Ngày bắt đầu không được sau ngày kết thúc.";
+                AlertCss = "pcm-alert-error";
+            }
         }
 
         StatsData = DbHelper.GetRevenueStatistics(fromDate, toDate);
-        TopSellingList = DbHelper.GetTopSellingProducts(6, null);
+        List<CategoryRevenueItem> catRev = DbHelper.GetDeliveredSales(fromDate, toDate, out TopSellingList);
         LowStockList = DbHelper.GetLowStockProducts(5);
         RecentOrdersList = DbHelper.GetAllOrders("", "");
         if (RecentOrdersList.Count > 5)
@@ -425,7 +442,7 @@
             tOrders.Add(0);
         }
 
-        List<OrderStatusItem> statusDist = DbHelper.GetOrderStatusDistribution();
+        List<OrderStatusItem> statusDist = DbHelper.GetOrderStatusDistribution(fromDate, toDate);
         List<string> sLabels = new List<string>();
         List<int> sCounts = new List<int>();
         List<string> sColors = new List<string>();
@@ -440,17 +457,16 @@
         List<string> tpFullNames = new List<string>();
         List<int> tpSold = new List<int>();
         List<decimal> tpRev = new List<decimal>();
-        foreach (ProductInfo item in TopSellingList)
+        foreach (ProductSales item in TopSellingList)
         {
             string shortTitle = item.ProductName;
             if (shortTitle.Length > 24) shortTitle = shortTitle.Substring(0, 22) + "...";
             tpLabels.Add(item.ProductCode + " (" + shortTitle + ")");
             tpFullNames.Add(item.ProductName);
             tpSold.Add(item.SoldCount);
-            tpRev.Add(item.Price * item.SoldCount);
+            tpRev.Add(item.Revenue);
         }
 
-        List<CategoryRevenueItem> catRev = DbHelper.GetCategoryRevenueBreakdown();
         List<string> cLabels = new List<string>();
         List<decimal> cRevenue = new List<decimal>();
         List<int> cSold = new List<int>();
@@ -513,6 +529,15 @@
                     </div>
                 </div>
 
+                <div class="ph-nav">
+                    <a href="VanHanh.aspx?tab=kho"><i class="fa-solid fa-boxes-stacked"></i>Kho hàng</a>
+                    <a href="VanHanh.aspx?tab=seri">Serial</a>
+                    <a href="VanHanh.aspx?tab=bh">Bảo hành</a>
+                    <a href="VanHanh.aspx?tab=tra">Đổi trả</a>
+                    <a href="VanHanh.aspx?tab=lienhe">Yêu cầu liên hệ</a>
+                    <a href="VanHanh.aspx?tab=qr">Đối soát QR</a>
+                    <% if(SecurityHelper.IsAdmin()){ %><a href="VanHanh.aspx?tab=xuat"><i class="fa-solid fa-file-excel"></i>Báo cáo &amp; sao lưu</a><% } %>
+                </div>
                 <% if (!string.IsNullOrEmpty(AlertMessage)) { %>
                     <div class="pcm-alert <%= AlertCss %>">
                         <i class="fa-solid fa-bell"></i> <%= HttpUtility.HtmlEncode(AlertMessage) %>
@@ -984,7 +1009,7 @@
                                                         var rev = topProdRevenue[idx] || 0;
                                                         return [
                                                             ' Đã bán: ' + sold + ' sản phẩm',
-                                                            ' Doanh số ước tính: ' + formatVND(rev)
+                                                            ' Doanh thu sau giảm giá: ' + formatVND(rev)
                                                         ];
                                                     }
                                                 }
@@ -1064,6 +1089,7 @@
                             <%= (EditProd != null ? ("CHỈNH SỬA SẢN PHẨM: " + HttpUtility.HtmlEncode(EditProd.ProductCode)) : "THÊM MÁY TÍNH / LINH KIỆN MỚI") %>
                         </h3>
 
+                        <input type="hidden" name="OriginalStock" value="<%= EditProd != null ? EditProd.StockQuantity : 0 %>" />
                         <input type="hidden" name="ProdId" value="<%= (EditProd != null ? EditProd.ProductId : 0) %>" />
 
                         <div style="display:flex; gap:14px; flex-wrap:wrap;">
@@ -1349,7 +1375,7 @@
                                        OrderInfo o = AllOrders[i]; %>
                                     <tr>
                                         <td>
-                                            <span class="order-code-tag"><%= HttpUtility.HtmlEncode(o.OrderCode) %></span>
+                                            <span class="order-code-tag"><%= HttpUtility.HtmlEncode(o.OrderCode) %></span><%=Ops.Links(o)%>
                                             <div style="font-size:11px; color:#64748b; margin-top:4px;">
                                                 <i class="fa-regular fa-clock" style="color:#3D52BF; font-size:10px;"></i> <%= o.CreatedAt.ToString("dd/MM/yyyy") %>
                                                 <span style="color:#94a3b8;"><%= o.CreatedAt.ToString("HH:mm") %></span>
@@ -1674,7 +1700,7 @@
                         <tbody>
                             <% for (int i = 0; i < AllPromotions.Count; i++) {
                                    PromotionInfo pr = AllPromotions[i];
-                                   bool isExpired = DateTime.Now > pr.EndDate; %>
+                                   bool isExpired = DateTime.Today > pr.EndDate.Date; %>
                                 <tr>
                                     <td><strong style="color:#CB1C21; font-size:15px;"><%= HttpUtility.HtmlEncode(pr.VoucherCode) %></strong></td>
                                     <td>
@@ -1692,13 +1718,13 @@
                                         <%= pr.StartDate.ToString("dd/MM/yyyy") %> &rarr; <%= pr.EndDate.ToString("dd/MM/yyyy") %>
                                     </td>
                                     <td><strong><%= pr.UsedCount %> / <%= pr.UsageLimit %></strong></td>
-                                    <td>
+                                    <td class="promo-status">
                                         <% if (!pr.IsActive) { %>
-                                            <span style="background:#e2e8f0;color:#475569;padding:3px 8px;border-radius:10px;font-size:12px;">Đã tắt</span>
+                                            <span style="background:#e2e8f0;color:#475569;padding:3px 8px;border-radius:10px;font-size:12px;white-space:nowrap;display:inline-block;">Đã tắt</span>
                                         <% } else if (isExpired) { %>
-                                            <span style="background:#fee2e2;color:#991b1b;padding:3px 8px;border-radius:10px;font-size:12px;font-weight:700;">Đã hết hạn</span>
+                                            <span style="background:#fee2e2;color:#991b1b;padding:3px 8px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap;display:inline-block;">Đã hết hạn</span>
                                         <% } else { %>
-                                            <span style="background:#dcfce7;color:#166534;padding:3px 8px;border-radius:10px;font-size:12px;font-weight:700;">Đang hiệu lực</span>
+                                            <span style="background:#dcfce7;color:#166534;padding:3px 8px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap;display:inline-block;">Đang hiệu lực</span>
                                         <% } %>
                                     </td>
                                     <td style="white-space:nowrap;">

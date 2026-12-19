@@ -31,7 +31,7 @@
                 SecurityHelper.SetCurrentUser(user);
 
                 string returnUrl = Request.QueryString["returnUrl"];
-                if (!string.IsNullOrEmpty(returnUrl) && !returnUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                if (Array.IndexOf(new[] { "ThanhToan.aspx", "DonHangCuaToi.aspx", "HoSo.aspx", "QuanTri.aspx", "NhanVien.aspx", "GioHang.aspx", "VanHanh.aspx" }, returnUrl) >= 0)
                 {
                     Response.Redirect(returnUrl);
                     return;

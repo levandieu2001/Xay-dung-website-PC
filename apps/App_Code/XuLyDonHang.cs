@@ -38,6 +38,9 @@ namespace PCMComputer
                 return false;
             }
 
+            // Luôn khóa sản phẩm theo cùng thứ tự, kể cả khi hai giỏ thêm hàng ngược nhau.
+            items = new List<CartItem>(items);
+            items.Sort((a, b) => a.ProductId.CompareTo(b.ProductId));
             for (int i = 0; i < items.Count; i++)
             {
                 CartItem item = items[i];
@@ -59,14 +62,19 @@ namespace PCMComputer
                         int actualStock = Convert.ToInt32(r["SO_LUONG_TON"]);
                         string status = Convert.ToString(r["TRANG_THAI"]);
 
-                        if (status == "Ngừng kinh doanh" || actualStock < item.Quantity)
+                        if (status != "Đang kinh doanh" || item.Quantity <= 0 || actualStock < item.Quantity)
                         {
                             errorCode = "OUT_OF_STOCK";
                             errorMsg = string.Format("Mã lỗi OUT_OF_STOCK: Sản phẩm '{0}' hiện chỉ còn {1} sản phẩm trong kho (bạn đang đặt {2}). Vui lòng điều chỉnh lại giỏ hàng!", prodName, actualStock, item.Quantity);
                             return false;
                         }
 
-                        item.UnitPrice = actualPrice;
+                        if (item.UnitPrice != actualPrice)
+                        {
+                            errorCode = "PRICE_CHANGED";
+                            errorMsg = "Giá của " + prodName + " đã thay đổi. Vui lòng quay lại giỏ hàng để xem và xác nhận giá mới.";
+                            return false;
+                        }
                         subTotal += actualPrice * item.Quantity;
                     }
                 }
@@ -74,7 +82,7 @@ namespace PCMComputer
 
             if (!string.IsNullOrWhiteSpace(voucherCode))
             {
-                VoucherCheckResult vRes = DbHelper.ValidateVoucher(voucherCode.Trim(), subTotal, items);
+                VoucherCheckResult vRes = DbHelper.ValidateVoucher(voucherCode.Trim(), subTotal, items, conn, tran);
                 if (!vRes.IsValid)
                 {
                     errorCode = "INVALID_VOUCHER";
@@ -110,6 +118,15 @@ namespace PCMComputer
                 return res;
             }
 
+            if (orderDTO.ReceiverName.Length > 100 || orderDTO.ShippingAddress.Length > 300 ||
+                (orderDTO.Note ?? "").Length > 500 ||
+                !SecurityHelper.IsPhoneValid(orderDTO.ReceiverPhone))
+            {
+                res.ResultCode = "INVALID_INPUT";
+                res.Message = "Kiểm tra số điện thoại, tên người nhận (tối đa 100 ký tự), địa chỉ (300) và ghi chú (500).";
+                return res;
+            }
+
             using (SqlConnection conn = DbHelper.GetConnection())
             {
                 conn.Open();
@@ -135,27 +152,35 @@ namespace PCMComputer
                     decimal totalAmount = subTotal - discountAmount;
                     if (totalAmount < 0) totalAmount = 0;
 
-                    string orderCode = "DH" + DateTime.Now.ToString("yyyyMMddHHmmss");
+                    if (orderDTO.PaymentMethod=="QR" && (totalAmount<=0 || totalAmount!=decimal.Truncate(totalAmount) || !Ops.CanPay()))
+                    {
+                        tran.Rollback();
+                        res.Message="Không thể tạo QR cho đơn này. Vui lòng chọn thanh toán khi nhận hàng.";
+                        return res;
+                    }
+                    string orderCode = "DH" + DateTime.Now.ToString("yyyyMMddHHmmss") + Guid.NewGuid().ToString("N").Substring(0, 12).ToUpperInvariant();
 
                     // Bước 13a: insertOrder()
                     int newOrderId = insertOrder(conn, tran, orderCode, orderDTO, subTotal, validVoucherCode, discountAmount, totalAmount);
 
+                    Ops.StartOrder(conn,tran,newOrderId,orderCode,orderDTO,totalAmount);
                     // Bước 13b & 14: insertOrderDetails() & updateProductStock(-qty)
                     for (int i = 0; i < orderDTO.Items.Count; i++)
                     {
                         CartItem item = orderDTO.Items[i];
                         insertOrderDetails(conn, tran, newOrderId, item);
+                        Ops.Reserve(conn,tran,newOrderId,item);
                         updateProductStock(conn, tran, item.ProductId, item.Quantity);
                     }
 
                     // Cập nhật lượt dùng mã khuyến mãi nếu có (UC16)
                     if (!string.IsNullOrEmpty(validVoucherCode))
                     {
-                        string vSql = "UPDATE dbo.KHUYENMAI SET SO_LUOT_DA_DUNG = SO_LUOT_DA_DUNG + 1 WHERE MA_GIAM_GIA = @vcode";
+                        string vSql = "UPDATE dbo.KHUYENMAI SET SO_LUOT_DA_DUNG = SO_LUOT_DA_DUNG + 1 WHERE MA_GIAM_GIA = @vcode AND SO_LUOT_DA_DUNG < GIOI_HAN_SU_DUNG";
                         using (SqlCommand vCmd = new SqlCommand(vSql, conn, tran))
                         {
                             vCmd.Parameters.AddWithValue("@vcode", validVoucherCode);
-                            vCmd.ExecuteNonQuery();
+                            if (vCmd.ExecuteNonQuery() != 1) throw new InvalidOperationException("VOUCHER_LIMIT");
                         }
                     }
 
@@ -182,9 +207,10 @@ namespace PCMComputer
                 }
                 catch (Exception ex)
                 {
-                    tran.Rollback();
+                    System.Diagnostics.Trace.TraceError("Create order: {0}", ex);
+                    if (tran.Connection != null) tran.Rollback();
                     res.ResultCode = "ERROR";
-                    res.Message = "Có lỗi xảy ra trong quá trình tạo đơn hàng: " + ex.Message;
+                    res.Message = "Không thể tạo đơn. Vui lòng kiểm tra mục Đơn hàng của tôi trước khi thử lại.";
                     return res;
                 }
             }
@@ -209,7 +235,7 @@ namespace PCMComputer
                 cmd.Parameters.AddWithValue("@rphone", dto.ReceiverPhone.Trim());
                 cmd.Parameters.AddWithValue("@addr", dto.ShippingAddress.Trim());
                 cmd.Parameters.AddWithValue("@note", (dto.Note ?? "").Trim());
-                cmd.Parameters.AddWithValue("@pay", string.IsNullOrWhiteSpace(dto.PaymentMethod) ? "COD - Thanh toán khi nhận hàng" : dto.PaymentMethod);
+                cmd.Parameters.AddWithValue("@pay", dto.PaymentMethod=="QR" ? "QR" : "COD - Thanh toán khi nhận hàng");
                 cmd.Parameters.AddWithValue("@sub", subTotal);
                 if (string.IsNullOrEmpty(voucherCode))
                     cmd.Parameters.AddWithValue("@vcode", DBNull.Value);
@@ -247,12 +273,12 @@ namespace PCMComputer
             string sql = @"UPDATE dbo.SANPHAM
                            SET SO_LUONG_TON = SO_LUONG_TON - @qty,
                                SO_LUONG_DA_BAN = SO_LUONG_DA_BAN + @qty
-                           WHERE ID_SANPHAM = @pid";
+                           WHERE ID_SANPHAM = @pid AND @qty > 0 AND SO_LUONG_TON >= @qty";
             using (SqlCommand cmd = new SqlCommand(sql, conn, tran))
             {
                 cmd.Parameters.AddWithValue("@qty", quantityToDeduct);
                 cmd.Parameters.AddWithValue("@pid", productId);
-                cmd.ExecuteNonQuery();
+                if (cmd.ExecuteNonQuery() != 1) throw new InvalidOperationException("STOCK_CHANGED");
             }
         }
 

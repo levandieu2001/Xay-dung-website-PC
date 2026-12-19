@@ -12,3 +12,21 @@ PrecompiledWeb/
 *.zip
 
 PUSH_LEN_GITHUB.bat
+
+!apps/bin/
+apps/bin/*
+!apps/bin/PdfSharp.dll
+
+# Local payment configuration, backups and generated previews
+bank.json
+sepay-hmac.txt
+.env
+*.bak
+*.log
+*.mdf
+*.ldf
+/precompile_check*/
+/docx_rendered*/
+/lo_test*/
+/pdf_pages*/
+/contact-*.png

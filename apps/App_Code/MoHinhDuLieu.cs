@@ -33,6 +33,14 @@ namespace PCMComputer
     }
 
     [Serializable]
+    public class ProductSales
+    {
+        public string ProductCode { get; set; }
+        public string ProductName { get; set; }
+        public int SoldCount { get; set; }
+        public decimal Revenue { get; set; }
+    }
+
     public class ProductInfo
     {
         public int ProductId { get; set; }
@@ -161,6 +169,8 @@ namespace PCMComputer
         public decimal SubTotal { get; set; }
         public string VoucherCode { get; set; }
         public decimal DiscountAmount { get; set; }
+        public bool QrPaid { get; set; }
+        public decimal Refunded { get; set; }
         public decimal TotalAmount { get; set; }
         public string OrderStatus { get; set; }
         public DateTime CreatedAt { get; set; }

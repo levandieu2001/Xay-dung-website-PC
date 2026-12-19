@@ -5,6 +5,9 @@
 <%@ Import Namespace="PCMComputer" %>
 
 <script runat="server">
+    protected UserInfo Buyer;
+    protected System.Data.DataTable Reviews;
+    protected bool Liked,CanReview;
     protected ProductInfo CurrentProduct = null;
     protected List<ProductInfo> RelatedProducts = new List<ProductInfo>();
     protected string AlertMessage = "";
@@ -28,6 +31,25 @@
             return;
         }
 
+        Buyer=SecurityHelper.GetCurrentUser();
+        if(Request.HttpMethod=="POST" && Request.Form["op"]!=null){
+            if(Buyer==null){Response.Redirect("DangNhap.aspx");return;}
+            try {
+                string op=Request.Form["op"];
+                Ops.Check(Array.IndexOf(new[]{"like:"+prodId,"unlike:"+prodId,"review:"+prodId,"removeReview:"+prodId},op)>=0,"Thao tác không hợp lệ.");
+                Session["ProductMessage"]=Ops.Action();
+                Response.Redirect("ChiTietSanPham.aspx?id="+prodId+(op.ToLowerInvariant().Contains("review")?"#danhgia":""));
+                return;
+            }
+            catch(InvalidOperationException ex){ AlertMessage=ex.Message;IsAlertSuccess=false; }
+        }
+        if(!IsPostBack && Session["ProductMessage"]!=null){ AlertMessage=(string)Session["ProductMessage"];Session.Remove("ProductMessage"); }
+        Reviews=Ops.Query(@"SELECT r.*,CAST(r.Sao AS decimal(4,2)) Score,u.HO_TEN FROM dbo.PC_DANHGIA r JOIN dbo.TAIKHOAN u ON r.Khach=u.ID_TAIKHOAN
+            WHERE r.SanPham=@p0 ORDER BY r.Tao DESC",prodId);
+        if(Buyer!=null){
+            CanReview=Ops.Query(Ops.Eligible,prodId,Buyer.UserId).Rows.Count>0;
+            Liked=Ops.Query("SELECT 1 FROM dbo.PC_THICH WHERE Khach=@p0 AND SanPham=@p1",Buyer.UserId,prodId).Rows.Count>0;
+        }
         if (IsPostBack)
         {
             string action = Request.Form["detailAction"];
@@ -94,6 +116,11 @@
 
                     <div class="detail-right">
                         <h1 class="detail-title"><%= HttpUtility.HtmlEncode(CurrentProduct.ProductName) %></h1>
+                        <input type="hidden" name="phToken" value="<%=Ops.Token()%>"/>
+                        <div class="ph ph-row" style="width:100%;margin:10px 0 14px">
+                        <% if(Buyer!=null){%><button formnovalidate type="submit" name="op" value="<%=Liked?"unlike":"like"%>:<%=CurrentProduct.ProductId%>"><i class="<%=Liked?"fa-solid":"fa-regular"%> fa-heart"></i> <%=Liked?"Đã yêu thích":"Yêu thích"%></button>
+                        <%}else{%><a href="DangNhap.aspx" class="button">♡ Đăng nhập để lưu</a><%}%>
+                        <a href="#danhgia"><%=Reviews.Rows.Count%> đánh giá</a></div>
 
                         <div class="detail-meta">
                             <span><i class="fa-solid fa-barcode"></i> Mã SP: <strong><%= HttpUtility.HtmlEncode(CurrentProduct.ProductCode) %></strong></span>
@@ -190,7 +217,7 @@
 
                     <div style="flex:1; min-width:300px;">
                         <h2 class="pcm-page-title" style="font-size:18px;">
-                            <i class="fa-solid fa-file-lines"></i> ĐÁNH GIÁ &amp; MÔ TẢ SẢN PHẨM
+                            <i class="fa-solid fa-file-lines"></i> MÔ TẢ SẢN PHẨM
                         </h2>
                         <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:18px; line-height:1.7; font-size:14px; color:#334155;">
                             <p style="margin-bottom:12px;"><%= HttpUtility.HtmlEncode(CurrentProduct.Description) %></p>
@@ -205,6 +232,19 @@
                     </div>
                 </div>
 
+                <div class="ph" id="danhgia" style="width:100%">
+                <div class="ph-box"><div class="ph-row between">
+                <h2>Đánh giá từ khách đã mua</h2><span class="tag"><%=Reviews.Rows.Count==0?"Chưa có đánh giá":String.Format("{0:0.0} / 5 · {1} đánh giá",Reviews.Compute("AVG(Score)",""),Reviews.Rows.Count)%></span></div>
+                <% if(CanReview){var mine=Reviews.Select("Khach="+Buyer.UserId);%>
+                <label>Điểm đánh giá<select name="stars" style="max-width:180px"><% for(int star=5;star>=1;star--){ %><option value="<%=star%>" <%=mine.Length>0 && Convert.ToInt32(mine[0]["Sao"])==star?"selected":""%>><%=star%> sao</option><%}%></select></label>
+                <label>Nhận xét<textarea name="comment" rows="3" maxlength="1000" placeholder="Chia sẻ trải nghiệm sử dụng sản phẩm"><%=mine.Length>0?Ops.H(mine[0]["NoiDung"]):""%></textarea></label>
+                <button class="primary" formnovalidate type="submit" name="op" value="review:<%=CurrentProduct.ProductId%>"><%=mine.Length>0?"Cập nhật đánh giá":"Đăng đánh giá"%></button>
+                <% if(mine.Length>0){%> <button class="danger" formnovalidate name="op" value="removeReview:<%=CurrentProduct.ProductId%>">Xóa đánh giá</button><%}%>
+                <%}else{%><p class="muted">Bạn có thể đánh giá sản phẩm khi đơn hàng đã giao thành công.</p><%}%>
+                <%foreach(System.Data.DataRow rv in Reviews.Rows){%>
+                <div class="item"><b><%=Ops.H(rv["HO_TEN"])%></b> · <span class="stars"><%=new string('★',Convert.ToInt32(rv["Sao"]))%></span> · <small><%=((DateTime)rv["Tao"]).ToString("dd/MM/yyyy")%></small>
+                <p><%=Ops.H(rv["NoiDung"])%></p></div><%}%>
+                </div></div>
                 <!-- Sản phẩm cùng danh mục -->
                 <% if (RelatedProducts.Count > 0) { %>
                     <div style="margin-top:35px; border-top:2px solid #e2e8f0; padding-top:25px;">
