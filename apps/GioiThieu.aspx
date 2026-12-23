@@ -7,9 +7,9 @@
 
         <div class="about-content">
             <div class="about-left">
-                <h1>VỀ CHÚNG TÔI - PCM COMPUTER</h1>
+                <h1>VỀ CHÚNG TÔI - PHANTOM</h1>
                 <p class="highlight-text">Uy tín tạo dựng niềm tin - Chất lượng khẳng định thương hiệu.</p>
-                <p>Thành lập từ năm 2015, PCM Computer đã trở thành một trong những đơn vị hàng đầu trong lĩnh vực cung
+                <p>Thành lập từ năm 2015, PHANTOM đã trở thành một trong những đơn vị hàng đầu trong lĩnh vực cung
                     cấp linh kiện máy tính, Laptop gaming, PC đồ họa và các giải pháp công nghệ cao tại Việt Nam.</p>
                 <p>Với đội ngũ kỹ thuật viên giàu kinh nghiệm và niềm đam mê công nghệ cháy bỏng, chúng tôi cam kết mang
                     đến cho khách hàng những sản phẩm chính hãng với mức giá cạnh tranh nhất thị trường.</p>
@@ -21,7 +21,7 @@
                     </div>
                     <div class="feature-item">
                         <i class="fa-solid fa-truck-fast"></i>
-                        <span>Giao hàng toàn quốc &amp; Thanh toán COD</span>
+                        <span>Giao hàng toàn quốc &amp; Thanh toán COD hoặc QR</span>
                     </div>
                     <div class="feature-item">
                         <i class="fa-solid fa-screwdriver-wrench"></i>
@@ -30,7 +30,7 @@
                 </div>
             </div>
             <div class="about-right">
-                <img src="./anh pc/pc8.jpg" alt="Cửa hàng PCM">
+                <img src="./anh pc/pc8.jpg" alt="Cửa hàng PHANTOM">
             </div>
         </div>
 

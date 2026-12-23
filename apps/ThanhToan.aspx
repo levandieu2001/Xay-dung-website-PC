@@ -200,7 +200,7 @@
                         Mã đơn hàng của bạn là: <strong style="color:#CB1C21; font-size:20px;"><%= HttpUtility.HtmlEncode(CreatedOrderCode) %></strong>
                     </p>
                     <p style="font-size:14px; color:#475569; margin-bottom:20px;">
-                        Đơn hàng đã được lưu với trạng thái <strong>"Chờ xác nhận"</strong> và số lượng tồn kho đã được cập nhật. Nhân viên PCM Computer sẽ sớm liên hệ với bạn qua số điện thoại <strong><%= HttpUtility.HtmlEncode(ReceiverPhone) %></strong> để xác nhận giao hàng!
+                        Đơn hàng đã được lưu với trạng thái <strong>"Chờ xác nhận"</strong> và số lượng tồn kho đã được cập nhật. Nhân viên PHANTOM sẽ sớm liên hệ với bạn qua số điện thoại <strong><%= HttpUtility.HtmlEncode(ReceiverPhone) %></strong> để xác nhận giao hàng!
                     </p>
                     <div style="display:flex; justify-content:center; gap:14px; flex-wrap:wrap;">
                         <a href="DonHangCuaToi.aspx" class="btn-pcm btn-pcm-primary" style="height:44px; padding:0 24px;">

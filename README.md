@@ -2,6 +2,8 @@
 
 Dự án ASP.NET Web Forms (C#, .NET Framework 4.8) dùng SQL Server Express. Nhóm có thể thử thanh toán QR bằng dữ liệu mẫu mà không cần tài khoản SePay.
 
+[Tài liệu phân tích và thiết kế hệ thống PHANTOM](<PHANTOM - Website bán máy tính và linh kiện.docx>)
+
 ## Chạy lần đầu với Visual Studio
 
 1. Tải **Code → Download ZIP** rồi giải nén hoặc dùng **Clone a repository**. Mở thư mục chứa `PCMComputer.sln`.
@@ -17,6 +19,12 @@ Có thể chạy bằng PowerShell tại thư mục chứa solution sau khi kh�
 
 Mở [trang chủ](http://localhost:5088/TrangChu.aspx) hoặc [đăng nhập](http://localhost:5088/DangNhap.aspx). Thư viện xuất PDF đã có trong `apps/bin`.
 
+## Kiểm tra trước khi xóa sản phẩm
+
+Trong **Quản trị → Sản phẩm**, nếu còn đơn chưa giao xong hoặc chưa hủy, hệ thống chặn cả thao tác xóa và chuyển sang **Ngừng kinh doanh**. Bấm **Xem đơn cần xử lý** để xem các đơn liên quan. Admin có thể hủy từng đơn đủ điều kiện hoặc chờ giao xong rồi thử lại. Web không tự hủy đơn.
+
+Nếu sản phẩm đã có chi tiết đơn hàng, serial hoặc đánh giá, thao tác xóa chỉ ngừng bán để giữ lịch sử. Sản phẩm chưa có các dữ liệu này sẽ được xóa hẳn.
+
 ## Tài khoản và mã giảm giá mẫu
 
 | Phân hệ / Vai trò | Tên đăng nhập | Mật khẩu | Trang điều hướng | Ghi chú |
@@ -25,6 +33,8 @@ Mở [trang chủ](http://localhost:5088/TrangChu.aspx) hoặc [đăng nhập](h
 | **nhân viên** | `staff` | `123456` | `NhanVien.aspx` | Xử lý đơn hàng (`UC11`) & kiểm tra tồn kho, cập nhật mô tả sản phẩm (`UC09`) |
 | **Khách hàng** | `khachhang` | `123456` | `TrangChu.aspx` | Mua sắm, giỏ hàng, áp mã khuyến mãi, đặt hàng COD hoặc QR, theo dõi & hủy đơn |
 | **Tài khoản bị khóa** | `userlocked` | `123456` | *(Từ chối)* | Dùng để kiểm thử luồng ngoại lệ tài khoản bị khóa (`UC02`) |
+
+Khi đăng ký, dùng số điện thoại gồm đúng 10 chữ số, bắt đầu bằng 0. Mỗi tài khoản cần tên đăng nhập, email và số điện thoại riêng.
 
 ### Mã giảm giá / Khuyến mãi mẫu (`UC13`, `UC16`)
 - **`PCM500K`**: Giảm trực tiếp **500.000 đ** cho đơn hàng từ 10.000.000 đ.

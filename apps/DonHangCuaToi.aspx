@@ -175,7 +175,7 @@
                 <div style="text-align:center; padding:45px 20px; background:#f8fafc; border-radius:10px; border:1px dashed #cbd5e1;">
                     <i class="fa-solid fa-box-open" style="font-size:44px; color:#94a3b8; margin-bottom:12px;"></i>
                     <h3>Bạn chưa có đơn đặt hàng nào</h3>
-                    <p style="color:#64748b; margin:8px 0 16px 0;">Hãy khám phá các dòng Laptop, PC Gaming và linh kiện chính hãng tại PCM Computer!</p>
+                    <p style="color:#64748b; margin:8px 0 16px 0;">Hãy khám phá các dòng Laptop, PC Gaming và linh kiện chính hãng tại PHANTOM!</p>
                     <a href="SanPham.aspx" class="btn-pcm btn-pcm-primary">Mua sắm ngay</a>
                 </div>
             <% } else { %>

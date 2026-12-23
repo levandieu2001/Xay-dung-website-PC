@@ -77,8 +77,10 @@ namespace PCMComputer
             error = "";
             if (username.Length > 50 || fullName.Length > 100 || email.Length > 100 || (address ?? "").Length > 255)
                 error = "Tên đăng nhập tối đa 50 ký tự, họ tên và email 100 ký tự, địa chỉ 255 ký tự.";
-            else if (!email.Contains("@") || !email.Contains(".") || !SecurityHelper.IsPhoneValid(phone))
-                error = "Email hoặc số điện thoại không hợp lệ.";
+            else if (!email.Contains("@") || !email.Contains("."))
+                error = "Email không hợp lệ.";
+            else if (!SecurityHelper.IsAccountPhoneValid(phone))
+                error = SecurityHelper.AccountPhoneHint;
             return error == "";
         }
 
@@ -899,12 +901,19 @@ namespace PCMComputer
             return list;
         }
 
-        public static bool AdminSaveProduct(ProductInfo p, int original, out string errorMsg)
+        public static bool AdminSaveProduct(ProductInfo p, int original, out string errorMsg, out int pending)
         {
+            pending = 0;
             errorMsg = "";
             if (p == null || string.IsNullOrWhiteSpace(p.ProductCode) || string.IsNullOrWhiteSpace(p.ProductName))
             {
                 errorMsg = "Mã sản phẩm và Tên sản phẩm không được để trống.";
+                return false;
+            }
+
+            if (p.Status != "Đang kinh doanh" && p.Status != "Ngừng kinh doanh")
+            {
+                errorMsg = "Vui lòng chọn trạng thái kinh doanh hợp lệ.";
                 return false;
             }
 
@@ -974,8 +983,12 @@ namespace PCMComputer
                                        GIA_CU = @oldP, GIA_BAN = @price, SO_LUONG_TON = @stock, SO_THANG_BAO_HANH = @war,
                                        DUONG_DAN_ANH = @img, THONG_SO_KY_THUAT = @spec, MO_TA = @desc, GIA_SOC = @deal, TRANG_THAI = @status
                                    WHERE ID_SANPHAM = @id AND SO_LUONG_TON = @original";
-                    using (SqlCommand cmd = new SqlCommand(upd, conn))
+                    using (var tx = conn.BeginTransaction())
+                    using (SqlCommand cmd = new SqlCommand(upd, conn, tx))
                     {
+                        if (p.Status == "Ngừng kinh doanh" &&
+                            !CanRemoveProduct(conn, tx, p.ProductId, out errorMsg, out pending)) return false;
+
                         cmd.Parameters.AddWithValue("@code", p.ProductCode.Trim());
                         cmd.Parameters.AddWithValue("@name", p.ProductName.Trim());
                         cmd.Parameters.AddWithValue("@cat", p.CategoryId);
@@ -997,6 +1010,7 @@ namespace PCMComputer
                             errorMsg = "Sản phẩm đã bị xóa hoặc số lượng tồn đã thay đổi. Vui lòng kiểm tra lại trước khi lưu.";
                             return false;
                         }
+                        tx.Commit();
                     }
                 }
             }
@@ -1047,38 +1061,96 @@ namespace PCMComputer
             return true;
         }
 
-        public static bool AdminDeleteProduct(int productId, out string message, out bool softDeleted)
+        // Dùng cùng điều kiện cho thông báo chặn xóa và danh sách đơn cần xử lý.
+        private const string OpenOrdersForProduct = @"o.TRANG_THAI_DON_HANG NOT IN (N'Đã giao', N'Đã hủy')
+            AND EXISTS (SELECT 1 FROM dbo.CHITIETDONHANG d
+                        WHERE d.ID_DONHANG = o.ID_DONHANG AND d.ID_SANPHAM = @productId)";
+
+        private static bool CanRemoveProduct(SqlConnection conn, SqlTransaction tx, int productId,
+                                             out string message, out int pending)
         {
+            pending = 0;
             message = "";
-            softDeleted = false;
-            using (SqlConnection conn = GetConnection())
+            // Đặt hàng cũng lấy UPDLOCK trên sản phẩm trước khi ghi đơn.
+            // Giữ khóa tới lúc commit để đơn mới không lọt giữa kiểm tra và xóa.
+            using (var cmd = new SqlCommand(@"SELECT MA_SAN_PHAM FROM dbo.SANPHAM WITH (UPDLOCK, HOLDLOCK)
+                                             WHERE ID_SANPHAM = @productId", conn, tx))
             {
-                conn.Open();
-                // Ngoại lệ UC09: Nếu sản phẩm đã từng phát sinh trong hóa đơn bán hàng (OrderDetails),
-                // chuyển sang trạng thái 'Ngừng kinh doanh' thay vì xóa cứng để bảo toàn lịch sử đơn hàng.
-                using (SqlCommand chk = new SqlCommand("SELECT (SELECT COUNT(*) FROM dbo.CHITIETDONHANG WHERE ID_SANPHAM = @id)+(SELECT COUNT(*) FROM dbo.PC_SERIAL WHERE SanPham=@id)", conn))
+                cmd.Parameters.AddWithValue("@productId", productId);
+                object code = cmd.ExecuteScalar();
+                if (code == null)
                 {
-                    chk.Parameters.AddWithValue("@id", productId);
-                    int orderRefCount = Convert.ToInt32(chk.ExecuteScalar());
-                    if (orderRefCount > 0)
+                    message = "Sản phẩm không còn tồn tại. Vui lòng tải lại danh sách.";
+                    return false;
+                }
+
+                cmd.CommandText = @"SELECT TOP (5) o.MA_DON_HANG, COUNT(*) OVER () AS SoDon
+                    FROM dbo.DONHANG o WHERE " + OpenOrdersForProduct + " ORDER BY o.ID_DONHANG DESC";
+                var codes = new List<string>();
+                using (var reader = cmd.ExecuteReader())
+                {
+                    while (reader.Read())
                     {
-                        using (SqlCommand softCmd = new SqlCommand("UPDATE dbo.SANPHAM SET TRANG_THAI = N'Ngừng kinh doanh' WHERE ID_SANPHAM = @id", conn))
-                        {
-                            softCmd.Parameters.AddWithValue("@id", productId);
-                            softCmd.ExecuteNonQuery();
-                        }
-                        softDeleted = true;
-                        message = "Cảnh báo: Sản phẩm này đã từng phát sinh trong hóa đơn bán hàng. Hệ thống đã chuyển sang trạng thái 'Ngừng kinh doanh' thay vì xóa cứng để bảo toàn lịch sử đơn hàng!";
+                        codes.Add(reader.GetString(0));
+                        pending = reader.GetInt32(1);
+                    }
+                }
+                if (pending == 0) return true;
+                string more = pending > codes.Count ? " và " + (pending - codes.Count) + " đơn khác" : "";
+                message = string.Format("Không thể xóa hoặc ngừng bán sản phẩm {0} vì còn {1} đơn chưa hoàn tất ({2}{3}). " +
+                    "Hãy hủy các đơn đủ điều kiện hoặc chờ giao xong tất cả đơn rồi thử lại.",
+                    code, pending, string.Join(", ", codes), more);
+                return false;
+            }
+        }
+
+        public static bool AdminDeleteProduct(int productId, out string message, out bool softDeleted, out int pending)
+        {
+            softDeleted = false;
+            pending = 0;
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    using (var tx = conn.BeginTransaction())
+                    {
+                        if (!DeleteProductInTransaction(conn, tx, productId, out message, out softDeleted, out pending))
+                            return false;
+                        tx.Commit();
                         return true;
                     }
                 }
+            }
+            catch (SqlException ex)
+            {
+                if (ex.Number != 547 && ex.Number != 1205 && ex.Number != -2) throw;
+                softDeleted = false;
+                message = "Chưa thể xóa sản phẩm. Vui lòng kiểm tra các đơn liên quan và tải lại danh sách.";
+                return false;
+            }
+        }
 
-                using (SqlCommand delCmd = new SqlCommand("DELETE FROM dbo.SANPHAM WHERE ID_SANPHAM = @id", conn))
-                {
-                    delCmd.Parameters.AddWithValue("@id", productId);
-                    delCmd.ExecuteNonQuery();
-                }
-                message = "Đã xóa hoàn toàn sản phẩm khỏi hệ thống.";
+        internal static bool DeleteProductInTransaction(SqlConnection conn, SqlTransaction tx, int productId,
+                                                        out string message, out bool softDeleted, out int pending)
+        {
+            softDeleted = false;
+            if (!CanRemoveProduct(conn, tx, productId, out message, out pending)) return false;
+            using (var cmd = new SqlCommand(@"SELECT CASE WHEN
+                    EXISTS (SELECT 1 FROM dbo.CHITIETDONHANG WHERE ID_SANPHAM = @id)
+                    OR EXISTS (SELECT 1 FROM dbo.PC_SERIAL WHERE SanPham = @id)
+                    OR EXISTS (SELECT 1 FROM dbo.PC_DANHGIA WHERE SanPham = @id)
+                    THEN 1 ELSE 0 END", conn, tx))
+            {
+                cmd.Parameters.AddWithValue("@id", productId);
+                softDeleted = (int)cmd.ExecuteScalar() == 1;
+                cmd.CommandText = softDeleted
+                    ? "UPDATE dbo.SANPHAM SET TRANG_THAI = N'Ngừng kinh doanh' WHERE ID_SANPHAM = @id"
+                    : "DELETE FROM dbo.SANPHAM WHERE ID_SANPHAM = @id";
+                cmd.ExecuteNonQuery();
+                message = softDeleted
+                    ? "Đã ngừng kinh doanh sản phẩm để giữ lịch sử đơn hàng, serial và đánh giá."
+                    : "Đã xóa sản phẩm khỏi hệ thống.";
                 return true;
             }
         }
@@ -1479,7 +1551,7 @@ namespace PCMComputer
             return list;
         }
 
-        public static List<OrderInfo> GetAllOrders(string statusFilter, string keyword)
+        public static List<OrderInfo> GetAllOrders(string statusFilter, string keyword, int openForProductId = 0)
         {
             List<OrderInfo> list = new List<OrderInfo>();
             using (SqlConnection conn = GetConnection())
@@ -1489,6 +1561,8 @@ namespace PCMComputer
                                FROM dbo.DONHANG o
                                INNER JOIN dbo.TAIKHOAN u ON o.ID_TAIKHOAN = u.ID_TAIKHOAN
                                WHERE 1=1";
+                if (openForProductId > 0)
+                    sql += " AND " + OpenOrdersForProduct;
                 if (!string.IsNullOrWhiteSpace(statusFilter))
                     sql += " AND o.TRANG_THAI_DON_HANG = @st";
                 if (!string.IsNullOrWhiteSpace(keyword))
@@ -1497,6 +1571,8 @@ namespace PCMComputer
 
                 using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
+                    if (openForProductId > 0)
+                        cmd.Parameters.AddWithValue("@productId", openForProductId);
                     if (!string.IsNullOrWhiteSpace(statusFilter))
                         cmd.Parameters.AddWithValue("@st", statusFilter.Trim());
                     if (!string.IsNullOrWhiteSpace(keyword))

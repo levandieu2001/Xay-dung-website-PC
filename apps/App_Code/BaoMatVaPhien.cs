@@ -60,6 +60,16 @@ namespace PCMComputer
             }
         }
 
+        // Số gắn với tài khoản dùng một định dạng để so sánh khi kiểm tra trùng.
+        public const string AccountPhonePattern = "0[0-9]{9}";
+        public const string AccountPhoneHint = "Số điện thoại phải có đúng 10 chữ số và bắt đầu bằng số 0.";
+
+        public static bool IsAccountPhoneValid(string phone)
+        {
+            return phone != null && System.Text.RegularExpressions.Regex.IsMatch(
+                phone, @"\A" + AccountPhonePattern + @"\z");
+        }
+
         public static bool IsPhoneValid(string phone)
         {
             return phone != null && phone.Length <= 20 &&

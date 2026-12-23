@@ -160,7 +160,7 @@
                                 <li>Nhập mã <strong style="color:#CB1C21;">PCM500K</strong> giảm ngay <strong>500.000 đ</strong> cho đơn hàng từ 10.000.000 đ.</li>
                                 <li>Nhập mã <strong style="color:#CB1C21;">GIAM5</strong> giảm ngay <strong>5%</strong> (tối đa 1.500.000 đ) cho đơn từ 5.000.000 đ.</li>
                                 <li>Nhập mã <strong style="color:#CB1C21;">NEWUSER</strong> giảm ngay <strong>200.000 đ</strong> cho đơn từ 1.000.000 đ.</li>
-                                <li>Miễn phí giao hàng toàn quốc &amp; hỗ trợ thanh toán khi nhận hàng (COD).</li>
+                                <li>Miễn phí giao hàng toàn quốc. Chọn thanh toán khi nhận hàng (COD) hoặc chuyển khoản QR ở bước thanh toán.</li>
                             </ul>
                         </div>
 
@@ -188,7 +188,7 @@
                                 </button>
                                 <button type="submit" class="btn-pcm btn-pcm-danger" style="height:46px; padding:0 28px; font-size:15px;"
                                         onclick="document.getElementById('detailAction').value='buy_now';">
-                                    <i class="fa-solid fa-bolt"></i> ĐẶT MUA NGAY (COD)
+                                    <i class="fa-solid fa-bolt"></i> ĐẶT MUA NGAY
                                 </button>
                             </div>
                         <% } else { %>
@@ -221,10 +221,10 @@
                         </h2>
                         <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:18px; line-height:1.7; font-size:14px; color:#334155;">
                             <p style="margin-bottom:12px;"><%= HttpUtility.HtmlEncode(CurrentProduct.Description) %></p>
-                            <p><strong>Cam kết từ PCM Computer:</strong></p>
+                            <p><strong>Cam kết từ PHANTOM:</strong></p>
                             <ul style="list-style:check; padding-left:20px; margin-top:6px;">
                                 <li><i class="fa-solid fa-check" style="color:#16a34a;"></i> Hàng chính hãng mới 100%, đầy đủ hộp và phụ kiện từ nhà sản xuất.</li>
-                                <li><i class="fa-solid fa-check" style="color:#16a34a;"></i> Bảo hành chính hãng <strong><%= CurrentProduct.WarrantyMonths %> tháng</strong> tại toàn bộ cửa hàng PCM Computer.</li>
+                                <li><i class="fa-solid fa-check" style="color:#16a34a;"></i> Bảo hành chính hãng <strong><%= CurrentProduct.WarrantyMonths %> tháng</strong> tại toàn bộ cửa hàng PHANTOM.</li>
                                 <li><i class="fa-solid fa-check" style="color:#16a34a;"></i> Hỗ trợ đổi mới trong 15 ngày đầu nếu phát sinh lỗi phần cứng từ nhà sản xuất.</li>
                                 <li><i class="fa-solid fa-check" style="color:#16a34a;"></i> Miễn phí cài đặt hệ điều hành, phần mềm văn phòng và vệ sinh máy trọn đời.</li>
                             </ul>

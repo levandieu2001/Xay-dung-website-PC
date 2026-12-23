@@ -72,10 +72,14 @@
                            placeholder="Ví dụ: nguyenvana" />
                 </div>
                 <div class="form-group" style="flex:1; min-width:220px;">
-                    <label>Số điện thoại <span style="color:red;">*</span></label>
-                    <input type="text" name="Phone" class="form-control"
+                    <label for="registerPhone">Số điện thoại <span style="color:red;">*</span></label>
+                    <input type="tel" id="registerPhone" name="Phone" class="form-control"
+                           inputmode="numeric" autocomplete="tel-national" required
+                           pattern="<%= SecurityHelper.AccountPhonePattern %>"
+                           title="<%= SecurityHelper.AccountPhoneHint %>"
+                           oninvalid="this.setCustomValidity(this.title)" oninput="this.setCustomValidity('')"
                            value="<%= HttpUtility.HtmlAttributeEncode(Phone) %>"
-                           placeholder="Nhập số điện thoại 10 số" />
+                           placeholder="10 chữ số, bắt đầu bằng 0" />
                 </div>
             </div>
 

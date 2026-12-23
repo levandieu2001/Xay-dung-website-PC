@@ -14,6 +14,8 @@
     protected bool IsAuthorizedAdmin = false;
     protected string ActiveTab = "stats"; // stats | products | categories | orders | users | promotions
     protected string AlertMessage = "";
+    protected int BlockedProductId;
+    protected int OpenForProductId;
     protected string AlertCss = "pcm-alert-success";
 
     // Tab 1: Thống kê doanh thu & Biểu đồ (UC14)
@@ -132,7 +134,8 @@
             p.Status = (Request.Form["ProdStatus"] ?? "Đang kinh doanh").Trim();
 
             string err;
-            if (DbHelper.AdminSaveProduct(p, original, out err))
+            int pending;
+            if (DbHelper.AdminSaveProduct(p, original, out err, out pending))
             {
                 AlertCss = "pcm-alert-success";
                 AlertMessage = (pid > 0) ? "Đã cập nhật thông tin sản phẩm thành công!" : "Đã thêm sản phẩm mới vào hệ thống thành công!";
@@ -140,10 +143,11 @@
             else
             {
                 AlertCss = "pcm-alert-error";
+                if (pending > 0) BlockedProductId = pid;
                 AlertMessage = err;
             }
         }
-        // 2. Xóa sản phẩm (Kiểm tra ngoại lệ đã có trong hóa đơn -> Ngừng kinh doanh - UC09)
+        // 2. Chặn xóa khi còn đơn chưa hoàn tất (UC09).
         else if (action == "delete_product")
         {
             ActiveTab = "products";
@@ -153,8 +157,10 @@
             {
                 string msg;
                 bool softDeleted;
-                DbHelper.AdminDeleteProduct(targetId, out msg, out softDeleted);
-                AlertCss = softDeleted ? "pcm-alert-warning" : "pcm-alert-success";
+                int pending;
+                bool ok = DbHelper.AdminDeleteProduct(targetId, out msg, out softDeleted, out pending);
+                if (!ok && pending > 0) BlockedProductId = targetId;
+                AlertCss = !ok ? "pcm-alert-error" : softDeleted ? "pcm-alert-warning" : "pcm-alert-success";
                 AlertMessage = msg;
             }
         }
@@ -346,7 +352,9 @@
         AllCategories = DbHelper.GetCategories(false);
         AllProducts = DbHelper.SearchProducts(null, "", "", "", "newest", true);
         OrderFilterStatus = (Request.QueryString["ost"] ?? "").Trim();
-        AllOrders = DbHelper.GetAllOrders(OrderFilterStatus, "");
+        if (ActiveTab == "orders")
+            int.TryParse(Request.QueryString["openProduct"], out OpenForProductId);
+        AllOrders = DbHelper.GetAllOrders(OrderFilterStatus, "", OpenForProductId);
         AllUsers = DbHelper.GetAllUsers("", "");
         AllPromotions = DbHelper.GetAllPromotions(false);
 
@@ -539,8 +547,11 @@
                     <% if(SecurityHelper.IsAdmin()){ %><a href="VanHanh.aspx?tab=xuat"><i class="fa-solid fa-file-excel"></i>Báo cáo &amp; sao lưu</a><% } %>
                 </div>
                 <% if (!string.IsNullOrEmpty(AlertMessage)) { %>
-                    <div class="pcm-alert <%= AlertCss %>">
+                    <div class="pcm-alert <%= AlertCss %>" role="alert">
                         <i class="fa-solid fa-bell"></i> <%= HttpUtility.HtmlEncode(AlertMessage) %>
+                        <% if (BlockedProductId > 0) { %>
+                            <a style="color:inherit;font-weight:700;text-decoration:underline" href="QuanTri.aspx?tab=orders&amp;openProduct=<%= BlockedProductId %>">Xem đơn cần xử lý</a>
+                        <% } %>
                     </div>
                 <% } %>
 
@@ -1228,7 +1239,7 @@
                                                     <i class="fa-solid fa-pen"></i> Sửa
                                                 </a>
                                                 <button type="submit" class="btn-pcm btn-pcm-danger" style="height:30px; padding:0 8px; font-size:12px;"
-                                                        onclick="if(confirm('Xác nhận xóa sản phẩm <%= p.ProductCode %>? (Lưu ý UC09: Nếu sản phẩm đã phát sinh trong đơn hàng, hệ thống sẽ chuyển sang trạng thái Ngừng kinh doanh)')){document.getElementById('adminAction').value='delete_product';document.getElementById('adminTargetId').value='<%= p.ProductId %>';return true;}return false;">
+                                                        onclick="if(confirm('Xác nhận xóa sản phẩm <%= HttpUtility.HtmlAttributeEncode(HttpUtility.JavaScriptStringEncode(p.ProductCode)) %>? Nếu còn đơn chưa hoàn tất, hệ thống sẽ chặn xóa. Sản phẩm có lịch sử đơn hàng hoặc serial sẽ được ngừng kinh doanh để giữ dữ liệu.')){document.getElementById('adminAction').value='delete_product';document.getElementById('adminTargetId').value='<%= p.ProductId %>';return true;}return false;">
                                                     <i class="fa-solid fa-trash"></i> Xóa
                                                 </button>
                                             </div>
@@ -1343,6 +1354,15 @@
 
                 <% } else if (ActiveTab == "orders") { %>
                     <!-- ==================== TAB 4: QUẢN LÝ ĐƠN HÀNG (UC11 - ADMIN) ==================== -->
+                    <% if (OpenForProductId > 0) {
+                        var linkedProduct = AllProducts.Find(p => p.ProductId == OpenForProductId); %>
+                        <div class="pcm-alert pcm-alert-warning" role="status">
+                            <strong><%= HttpUtility.HtmlEncode(linkedProduct == null ? "Sản phẩm #" + OpenForProductId : linkedProduct.ProductCode) %></strong>
+                            còn <%= AllOrders.Count %> đơn chưa hoàn tất.
+                            <a href="QuanTri.aspx?tab=products">Quay lại sản phẩm</a>
+                            · <a href="QuanTri.aspx?tab=orders">Xem tất cả đơn</a>
+                        </div>
+                    <% } else { %>
                     <div class="filter-bar" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 16px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                         <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                             <strong style="font-size:13px; color:#475569; margin-right:4px;"><i class="fa-solid fa-filter"></i> Lọc trạng thái:</strong>
@@ -1357,6 +1377,7 @@
                             Tổng: <strong><%= AllOrders.Count %></strong> đơn đặt hàng
                         </div>
                     </div>
+                    <% } %>
 
                     <div style="width:100%; overflow:hidden; border-radius:10px;">
                         <table class="order-table" style="width:100%; table-layout:fixed;">
